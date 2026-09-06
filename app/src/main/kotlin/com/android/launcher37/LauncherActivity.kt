@@ -83,6 +83,11 @@ class LauncherActivity : Activity() {
         host = PageHost(this, container)
         host?.onDesignerExit = { exitDesign() }
         host?.onToggleStatusBar = { applyStatusBarVisibility() }
+        // 状态栏显隐必须在容器首次布局前生效：install 以容器尺寸为画布坐标系，
+        // 若 FLAG_FULLSCREEN 晚于首次布局（原实现挂在装配之后），开机时状态栏是否已
+        // 显示取决于 SystemUI 与本进程的就绪顺序（随机）→ 画布比稳定态矮一个状态栏
+        // 高度，全高组件被 clampSpec 压矮且不可恢复 → 重启后布局高度有概率变化
+        applyStatusBarVisibility()
         // PageHost.instance（companion）即全局入口：Store/DrawerOverlay 等无 Activity
         // 调用方经它查询 VD 绑定；销毁路径由 PageHost.destroyAll 维护
         update = UpdateDelegate(application, this)
@@ -97,8 +102,6 @@ class LauncherActivity : Activity() {
                 if (designerRequested) {
                     host?.startAll()
                     enterDesign()
-                } else {
-                    applyStatusBarVisibility()
                 }
             }
         })

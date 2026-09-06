@@ -36,6 +36,10 @@ class PageHost(
 
     private var host: WidgetHost? = null
 
+    /** 已重放过的画布尺寸（容器尺寸变化检测用；0 = 尚未记录首次布局） */
+    private var mCanvasW = 0
+    private var mCanvasH = 0
+
     var isDesignMode: Boolean = false
         private set
     var onDesignerExit: (() -> Unit)? = null
@@ -44,6 +48,16 @@ class PageHost(
     init {
         instance = this
         bindToolbar()
+        // 画布尺寸变化后把全部 widget 重放到新边界：装配用的是首次布局瞬间的容器尺寸，
+        // 开机时 SystemUI 晚于本进程就绪会补挂状态栏 inset 使画布变矮（隐藏状态栏关闭时），
+        // 不重放则底部组件被窗口裁掉一截。reflow 只 clamp 不放大，重放一次后即与稳定态一致。
+        container.addOnLayoutChangeListener { v, _, _, _, _, _, _, _, _ ->
+            if (v.width != mCanvasW || v.height != mCanvasH) {
+                mCanvasW = v.width
+                mCanvasH = v.height
+                v.post { host?.reflow() }
+            }
+        }
     }
 
     private fun bindToolbar() {
