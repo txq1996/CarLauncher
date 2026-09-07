@@ -211,20 +211,22 @@ class LyricsWidget(activity: Activity, spec: WidgetSpec) : WidgetView(activity, 
         applyInnerGap()
     }
 
-    /** 内部间距：统一作用于 歌名/作者/封面/歌词区/时间/进度条/控制按钮 之间的间隔（歌词行间同步） */
+    /** 内部间距：统一作用于 歌名/作者/封面/歌词区/时间/进度条/控制按钮 之间的间隔（歌词行间同步）。
+     *  各区块一律只设 topMargin：相邻 margin 不合并，top/bottom 混用会造成 0/2g 的不对称；
+     *  且区块 GONE 时其 margin 一并被跳过，任意显隐组合下相邻可见区块间距恒为 g。 */
     private fun applyInnerGap() {
         val g = lineGap
-        fun margin(id: Int, top: Boolean = true) {
+        fun margin(id: Int) {
             val v = findViewById<View>(id) ?: return
             (v.layoutParams as? LinearLayout.LayoutParams)?.let { lp ->
-                if (top) lp.topMargin = g else lp.bottomMargin = g
+                lp.topMargin = g
                 v.layoutParams = lp
             }
         }
         margin(R.id.box_lyrics_info)
         margin(R.id.tv_lyrics_artist)
         margin(R.id.iv_lyrics_cover)
-        margin(R.id.box_lyrics_lines, top = false)
+        margin(R.id.box_lyrics_lines)
         margin(R.id.box_lyrics_time)
         margin(R.id.lyrics_progress)
         margin(R.id.box_lyrics_controls)
