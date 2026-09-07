@@ -11,6 +11,7 @@ import com.android.launcher37.data.Store
 import com.android.launcher37.util.Prefs
 import com.android.launcher37.data.MemoryCleaner
 import com.android.launcher37.util.SharedExecutor
+import com.android.launcher37.util.ThemeMode
 import com.android.launcher37.data.AppQuery
 import com.android.launcher37.drawer.DrawerActions
 import android.app.Activity
@@ -128,8 +129,10 @@ object AppDrawer {
             true
         }
 
+        // 适配器/格子用应用上下文（不持 Activity），包一层主题模式夜位，
+        // 使 bg_drawer_cell 取色与图标底板渐变跟弹窗面板（Activity 侧）一致
         DrawerActions.loadAdapterAsync(
-            activity.applicationContext, grid
+            ThemeMode.wrap(activity.applicationContext), grid
         ) { !activity.isDestroyed && !activity.isFinishing }
     }
 
@@ -163,7 +166,8 @@ object AppDrawer {
         val themed: Context = HoloPopup.themedContext(activity)
         val list = ListView(themed)
         val popup = HoloPopup.showWithWidth(activity, HoloPopup.titledPanel(themed, title, list), HoloPopup.WIDTH_SMALL)
-        val appCtx = activity.applicationContext
+        // 图标底板渐变烤进缓存位图：应用上下文包主题模式夜位，与 Activity 侧一致
+        val appCtx = ThemeMode.wrap(activity.applicationContext)
         SharedExecutor.io().execute {
             val entries = ids.map { it to Store.label(appCtx, it) }
             val icons = ids.map { Store.normalizedIcon(appCtx, it) }

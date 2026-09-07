@@ -1,7 +1,7 @@
 package com.android.launcher37.drawer
 import com.android.launcher37.SettingsActivity
 import com.android.launcher37.R
-import com.android.launcher37.util.HoloPopup
+import com.android.launcher37.util.ThemeMode
 import com.android.launcher37.drawer.DrawerStats
 import com.android.launcher37.drawer.DrawerAdapter
 import com.android.launcher37.drawer.AppDrawer
@@ -89,17 +89,19 @@ object DrawerOverlay {
     private fun showOverlayInternal(appCtx: Context) {
         val wm = appCtx.getSystemService(Context.WINDOW_SERVICE) as WindowManager
         sWindowManager = wm
-        val themed = if (appCtx is Activity) HoloPopup.themedContext(appCtx) else appCtx
+        // 悬浮窗无 Activity 归属：包一层带主题模式夜位的 context，让取色/布局解析/
+        // 图标加载跟桌面侧（Activity 强制日/夜）一致；AUTO 原样返回
+        val themed = ThemeMode.wrap(appCtx)
 
-        val root = FrameLayout(appCtx).apply {
+        val root = FrameLayout(themed).apply {
             layoutParams = FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
             )
         }
         // 半透遮罩，点击关闭（无动画）；复用 foreground token + 30% 视图透明度（不新增颜色）
-        val scrim = View(appCtx).apply {
+        val scrim = View(themed).apply {
             setBackgroundColor(
-                appCtx.getColor(R.color.foreground)
+                themed.getColor(R.color.foreground)
             )
             alpha = 0.3f
             isClickable = true
@@ -111,7 +113,7 @@ object DrawerOverlay {
 
         // 卡片直接复用 dialog 布局，保持原有直角风格，无圆角无阴影
         val content: View = LayoutInflater.from(themed).inflate(R.layout.dialog_app_drawer, root, false)
-        val cardLp = FrameLayout.LayoutParams(DrawerActions.drawerWidthPx(appCtx), DrawerActions.drawerHeightPx(appCtx), Gravity.CENTER)
+        val cardLp = FrameLayout.LayoutParams(DrawerActions.drawerWidthPx(themed), DrawerActions.drawerHeightPx(themed), Gravity.CENTER)
         // 不再硬限 maxW/maxH：尺寸已由百分比设置项控制（50~95%）
         root.addView(content, cardLp)
 
@@ -136,39 +138,39 @@ object DrawerOverlay {
             sOverlayRoot = null; sWindowManager = null; return
         }
 
-        bindDrawerContent(appCtx, content)
+        bindDrawerContent(themed, content)
 
         // 注意：窗口带 FLAG_NOT_FOCUSABLE（保持底层应用焦点，否则会夺焦），
         // 无法接收按键事件 —— 返回键关闭不可行，仅靠 scrim 点击 / 关闭按钮 / 二次 toggle 关闭。
     }
 
-    private fun bindDrawerContent(appCtx: Context, content: View) {
+    private fun bindDrawerContent(ctx: Context, content: View) {
         val tvTitle = content.findViewById<TextView>(R.id.tv_drawer_title)
         tvTitle.text = "全部应用"
         // 同步设置：标题随时间字号，标签/图标用"全部应用外观"设置（应用 tab）
-        val p = Prefs.of(appCtx)
+        val p = Prefs.of(ctx)
         val titleSize = p.getInt(SettingsActivity.KEY_TS_TIME, 28)
         val labelSize = p.getInt(SettingsActivity.KEY_DRAWER_LABEL_SIZE, 17)
         tvTitle.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, titleSize.toFloat())
         val tvStats = content.findViewById<TextView>(R.id.tv_drawer_stats)
         tvStats.visibility = View.VISIBLE
         tvStats.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, (labelSize * 0.9f).toFloat())
-        DrawerStats.start(appCtx, tvStats) { sOverlayRoot != null }
+        DrawerStats.start(ctx, tvStats) { sOverlayRoot != null }
         content.findViewById<View>(R.id.btn_drawer_close).setOnClickListener { dismiss() }
         val grid = content.findViewById<GridView>(R.id.drawer_grid)
         grid.onItemClickListener = android.widget.AdapterView.OnItemClickListener { _, view, _, _ ->
             val tagStr = view.tag as? String ?: return@OnItemClickListener
             DrawerActions.handleNormal(
-                appCtx, tagStr,
+                ctx, tagStr,
                 onDismiss = { dismiss() },
                 onClean = {
                     // 悬浮窗拿不到 Activity 侧 MediaHelper，仅保留 VD 保护
                     // （cleanAsync：forceStop 走 SharedExecutor.io，避免主线程阻塞）
                     val vdPkgs = com.android.launcher37.home.widget.PageHost.instance?.vdBoundedPkgs()
-                    MemoryCleaner.cleanAsync(appCtx, null, vdPkgs)
+                    MemoryCleaner.cleanAsync(ctx, null, vdPkgs)
                 },
                 onSplitNew = {
-                    Toast.makeText(appCtx, "请长按桌面应用列表条目添加分屏", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(ctx, "请长按桌面应用列表条目添加分屏", Toast.LENGTH_SHORT).show()
                 }
             )
         }
@@ -176,10 +178,10 @@ object DrawerOverlay {
             val tagStr = view.tag as? String
             if (tagStr != null && tagStr.startsWith(DrawerAdapter.SPLIT_PREFIX)) {
                 val id = tagStr.substring(DrawerAdapter.SPLIT_PREFIX.length)
-                DrawerActions.removeSplitAndRefresh(appCtx, grid, id)
+                DrawerActions.removeSplitAndRefresh(ctx, grid, id)
             }
             true
         }
-        DrawerActions.loadAdapterAsync(appCtx, grid)
+        DrawerActions.loadAdapterAsync(ctx, grid)
     }
 }

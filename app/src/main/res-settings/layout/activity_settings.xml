@@ -128,6 +128,29 @@
                             <CheckBox android:id="@+id/cb_opaque_status_bar" style="@style/CheckRowCheck" />
                         </LinearLayout>
 
+                        <LinearLayout style="@style/CheckRow">
+                            <TextView style="@style/CheckRowLabel" android:text="主题模式" />
+                            <LinearLayout
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:orientation="horizontal">
+                                <Button
+                                    android:id="@+id/btn_theme_auto"
+                                    style="@style/ThemeButton"
+                                    android:text="AUTO" />
+                                <Button
+                                    android:id="@+id/btn_theme_day"
+                                    style="@style/ThemeButton"
+                                    android:layout_marginStart="8px"
+                                    android:text="日" />
+                                <Button
+                                    android:id="@+id/btn_theme_night"
+                                    style="@style/ThemeButton"
+                                    android:layout_marginStart="8px"
+                                    android:text="夜" />
+                            </LinearLayout>
+                        </LinearLayout>
+
                         <LinearLayout
                             android:id="@+id/box_general_seeks"
                             android:layout_width="match_parent"

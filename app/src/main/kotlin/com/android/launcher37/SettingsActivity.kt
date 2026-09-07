@@ -10,6 +10,7 @@ import com.android.launcher37.data.Store
 import com.android.launcher37.util.Prefs
 import com.android.launcher37.util.SharedExecutor
 import com.android.launcher37.util.ThemeButtonUtil
+import com.android.launcher37.util.ThemeMode
 import com.android.launcher37.navi.MapFeature
 import com.android.launcher37.data.AppQuery
 
@@ -97,6 +98,9 @@ class SettingsActivity : Activity() {
         // ── 通用 ───────────────────────
         const val KEY_HIDE_STATUS_BAR = "hide_status_bar"
 
+        /** 主题模式（util/ThemeMode）：0=跟随系统 1=强制日 2=强制夜 */
+        const val KEY_THEME_MODE = "theme_mode"
+
         /** 状态栏纯黑（关闭透明跟随主题）：开启后状态栏始终纯黑 */
         const val KEY_OPAQUE_STATUS_BAR = "opaque_status_bar"
         const val KEY_HOME_DIRECT_APP_DRAWER = "home_direct_app_drawer"
@@ -118,6 +122,9 @@ class SettingsActivity : Activity() {
     private var mTvUpdateStatus: TextView? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        // 主题模式在 inflate 前重申（同 LauncherActivity.onCreate：部分版本启动路径
+        // 不回调 applyOverrideConfiguration，直接改写本 Activity 资源的夜位）
+        ThemeMode.reassert(this)
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_settings)
 
@@ -154,6 +161,12 @@ class SettingsActivity : Activity() {
         mUpdater?.release()
         mUpdater = null
         super.onDestroy()
+    }
+
+    /** 资源创建前写入主题模式（AUTO/日/夜）的 uiMode 夜位；AUTO 为 no-op 跟随系统 */
+    override fun applyOverrideConfiguration(overrideConfiguration: android.content.res.Configuration) {
+        ThemeMode.applyTo(overrideConfiguration, ThemeMode.mode(this))
+        super.applyOverrideConfiguration(overrideConfiguration)
     }
 
     @Suppress("DEPRECATION")
@@ -666,9 +679,41 @@ class SettingsActivity : Activity() {
 
     // 颜色设置页已移除：主题色改由 values/colors.xml + values-night/colors.xml 自动切换
 
+    /**
+     * 主题模式三选（AUTO/日/夜，util/ThemeMode）：写入 SP 后 recreate 让设置页自身
+     * 按新模式重解析 -night 资源；桌面在返回时经 restartLauncher 重建生效。
+     * 选中项加 ✓ 并禁用（与布局行"设默认"同款反馈）。
+     */
+    private fun bindThemeMode() {
+        val labels = mapOf(
+            ThemeMode.MODE_AUTO to "AUTO",
+            ThemeMode.MODE_DAY to "日",
+            ThemeMode.MODE_NIGHT to "夜"
+        )
+        val buttons = mapOf(
+            ThemeMode.MODE_AUTO to findViewById<Button>(R.id.btn_theme_auto),
+            ThemeMode.MODE_DAY to findViewById<Button>(R.id.btn_theme_day),
+            ThemeMode.MODE_NIGHT to findViewById<Button>(R.id.btn_theme_night)
+        )
+        fun refresh() {
+            val cur = prefs().getInt(KEY_THEME_MODE, ThemeMode.MODE_AUTO)
+            for ((mode, btn) in buttons) {
+                val selected = mode == cur
+                btn.text = if (selected) "✓ ${labels[mode]}" else labels[mode]
+                btn.isEnabled = !selected
+                btn.setOnClickListener {
+                    prefs().edit().putInt(KEY_THEME_MODE, mode).apply()
+                    recreate()
+                }
+            }
+        }
+        refresh()
+    }
+
     private fun bindGeneralTab() {
         bindCheck(R.id.cb_home_direct_drawer, KEY_HOME_DIRECT_APP_DRAWER)
         bindCheck(R.id.cb_opaque_status_bar, KEY_OPAQUE_STATUS_BAR, def = false)
+        bindThemeMode()
         val box = findViewById<LinearLayout>(R.id.box_general_seeks)
         // 默认 250：与 VdWidget.startDelayMs / MapPipHost.launchDelayMs 的读取方缺省一致
         bindSeek(box, "桌面拉起延迟", KEY_PIP_START_DELAY, 250, 0, 1000, unit = "毫秒", step = 10)

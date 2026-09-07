@@ -7,6 +7,7 @@ import com.android.launcher37.drawer.AppDrawer
 import com.android.launcher37.util.IconCache
 import com.android.launcher37.drawer.DrawerService
 import com.android.launcher37.util.Prefs
+import com.android.launcher37.util.ThemeMode
 
 import android.app.Activity
 import android.content.Intent
@@ -37,6 +38,10 @@ class LauncherActivity : Activity() {
     private var mNeedVdSync: Boolean = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        // 主题模式在 inflate 前重申：applyOverrideConfiguration 在部分版本/启动路径
+        // 不被框架调用（真机实测强制日/夜要等系统翻转一次才生效），改为直接改写
+        // 本 Activity 资源的 uiMode 夜位，保证首帧即按 AUTO/日/夜 解析配色
+        ThemeMode.reassert(this)
         // 设计模式入口（设置页）：跳过 direct/悬浮分支，直接以桌面形态进入
         var designerRequested = intent?.getBooleanExtra(EXTRA_DESIGNER, false) == true
         // 默认布局只读：不可进设计器（正常回落桌面形态）
@@ -276,6 +281,8 @@ class LauncherActivity : Activity() {
 
     override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
         super.onConfigurationChanged(newConfig)
+        // 系统日夜翻转时框架可能以系统配置刷新本 Activity 资源：强制模式下把夜位改回
+        ThemeMode.reassert(this)
         // uiMode 切换不重建 Activity：重读状态栏主题 + 通知全部 Widget 重读日/夜色
         applyStatusBarVisibility()
         applySystemBarTheme()
@@ -283,6 +290,12 @@ class LauncherActivity : Activity() {
         (findViewById<ViewGroup>(android.R.id.content))?.getChildAt(0)
             ?.setBackgroundColor(resources.getColor(R.color.background, theme))
         host?.onThemeChange()
+    }
+
+    /** 资源创建前写入主题模式（AUTO/日/夜）的 uiMode 夜位；AUTO 为 no-op 跟随系统 */
+    override fun applyOverrideConfiguration(overrideConfiguration: android.content.res.Configuration) {
+        ThemeMode.applyTo(overrideConfiguration, ThemeMode.mode(this))
+        super.applyOverrideConfiguration(overrideConfiguration)
     }
 
     private fun applyStatusBarVisibility() {
@@ -326,6 +339,16 @@ class LauncherActivity : Activity() {
         Dbg.i("VDFocusDbg") { "onWindowFocusChanged hasFocus=$hasFocus" }
         mHasFocus = hasFocus
         if (!hasFocus || host == null) return
+        // 主题模式自愈：首帧窗口派发的 merged configuration 可能以系统 uiMode 覆盖
+        // onCreate 里的改写（CLEAR_TASK 重建实测如此），onWindowFocusChanged 在首帧
+        // 之后回调，夜位漂移时改回并按 onConfigurationChanged 同套逻辑刷新
+        if (ThemeMode.reassert(this)) {
+            applyStatusBarVisibility()
+            applySystemBarTheme()
+            (findViewById<ViewGroup>(android.R.id.content))?.getChildAt(0)
+                ?.setBackgroundColor(resources.getColor(R.color.background, theme))
+            host?.onThemeChange()
+        }
         if (mNeedVdSync) {
             mNeedVdSync = false
             // VD 拉起延迟（pip_start_delay，0=立即）：窗口焦点就绪后再拉起全部 VDWidget
