@@ -54,8 +54,9 @@
     <GridView
         android:id="@+id/drawer_grid"
         android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:clipToPadding="false"
+        android:layout_height="0px"
+        android:layout_weight="1"
+        android:clipToPadding="true"
         android:columnWidth="120px"
         android:gravity="center"
         android:horizontalSpacing="12px"
