@@ -64,7 +64,7 @@ internal object DrawerStats {
         return "CPU:$cpuStr  $tempStr  MEM:$memStr"
     }
 
-    private fun readCpuPercent(): Int {
+    internal fun readCpuPercent(): Int {
         return try {
             val stat = java.io.File("/proc/stat").bufferedReader().use { it.readLine() } ?: return -1
             val t = stat.trim().split(Regex("\\s+"))
@@ -84,7 +84,7 @@ internal object DrawerStats {
         } catch (_: Exception) { -1 }
     }
 
-    private fun readCpuTemp(): Int {
+    internal fun readCpuTemp(): Int {
         return try {
             val f = java.io.File("/sys/class/thermal/thermal_zone0/temp")
             if (!f.exists()) return -1
@@ -94,7 +94,7 @@ internal object DrawerStats {
         } catch (_: Exception) { -1 }
     }
 
-    private fun readMemPercent(c: Context): Int {
+    internal fun readMemPercent(c: Context): Int {
         return try {
             val am = c.getSystemService(Context.ACTIVITY_SERVICE) as android.app.ActivityManager
             val mi = android.app.ActivityManager.MemoryInfo()

@@ -31,6 +31,7 @@ object WidgetTypes {
     const val SPEED = "speed"
     const val VD = "vd"
     const val APPLIST = "applist"
+    const val STATUS_BAR = "status_bar"
 
     /** 设计器"添加"列表（显示名 + 类型） */
     val CATALOG: List<Pair<String, String>> = listOf(
@@ -38,7 +39,8 @@ object WidgetTypes {
         "音乐" to LYRICS,
         "车速/导航" to SPEED,
         "VD 应用窗口" to VD,
-        "应用列表" to APPLIST
+        "应用列表" to APPLIST,
+        "状态栏" to STATUS_BAR
     )
 }
 
