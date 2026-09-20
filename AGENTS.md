@@ -3,7 +3,7 @@
 CarLauncher（`com.android.launcher37`）车载桌面 Launcher 项目的 AI 开发速查。
 本文档用于让 AI / 开发者快速理解结构与约定，避免踩坑。
 
-详细文档见 [docs/code-wiki/README.md](/workspace/docs/code-wiki/README.md)。
+详细文档见 [docs/code-wiki/README.md](docs/code-wiki/README.md)。
 
 ---
 
