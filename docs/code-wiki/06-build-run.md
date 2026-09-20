@@ -7,8 +7,8 @@
 | 项 | 值 |
 |----|----|
 | JDK | 17 |
-| Android SDK | compileSdk 34 / build-tools 36.0.0；CI 用 build-tools 35.0.0 |
-| Gradle Wrapper | 见 `gradle/wrapper/gradle-wrapper.properties` |
+| Android SDK | compileSdk 34 / build-tools 36.0.0 |
+| Gradle Wrapper | 8.13 |
 | 根项目 | `Launcher37Kotlin`，单模块 `:app` |
 
 ## 2. 构建命令
@@ -16,25 +16,26 @@
 ```bat
 :: Windows
 gradlew.bat assembleRelease
+```
 
-:: Linux / CI
+```bash
+# Linux / CI
 chmod +x ./gradlew
-./gradlew assembleRelease
+./gradlew assembleRelease -PminifyRelease=true
 ```
 
 产物：`app/build/outputs/apk/release/app-release.apk`
 
-- **本地默认**：release 不混淆（`isMinifyEnabled` 默认关，便于调试）。
-- **CI 完整 R8**：`./gradlew assembleRelease -PminifyRelease=true`
+- **本地默认**：release 不混淆，便于调试。
+- **CI 发布**：使用 `-PminifyRelease=true` 启用 R8 和资源压缩。
 
-单元测试：
+单元测试仍可手动执行：
 
 ```bash
 ./gradlew :app:testDebugUnitTest
 ```
 
-> ⚠️ **开发注意**：若无 `keys/keystore.jks`，本地 build 的 `release/debug` 签名配置会失败；
-> 该文件需从受控渠道获取（platform key），开发可临时改用调试签名。
+> ⚠️ **开发注意**：需要 `keys/keystore.jks` 才能使用项目配置的 platform key 构建 release/debug；该文件应从受控渠道获取。
 
 ## 3. 安装与运行
 
@@ -42,46 +43,63 @@ chmod +x ./gradlew
 adb install -r app\build\outputs\apk\release\app-release.apk
 ```
 
-由于 `sharedUserId="android.uid.system"`，真实车机需**以 platform key 签名并装入系统镜像**
-（system app），否则普通安装会因 sharedUserId 冲突失败。安装后设置为默认 HOME 应用。
+由于 `sharedUserId="android.uid.system"`，真实车机需以 platform key 签名并作为 system app 装入系统镜像，并配置对应的 privapp 权限白名单。安装后设置为默认 HOME 应用。
 
-- 产出属主：`com.android.launcher37` / 应用名 **CarLauncher**。
-- 入口：`LauncherActivity`（`HOME` + `LAUNCHER`）。
+- 包名：`com.android.launcher37`
+- 应用名：`CarLauncher`
+- 入口：`LauncherActivity`（`HOME` + `LAUNCHER`）
+- `:pip`：`PipService` 独立进程，用于持有 VirtualDisplay。
 
-## 4. CI 流水线（`.github/workflows/release.yml`）
+## 4. GitHub Actions 发布
 
-| job | 触发 | 内容 |
-|-----|------|------|
-| `build` | push 任意分支 / PR / dispatch | setup-java(17) + setup-android + `assembleRelease -PminifyRelease=true` + `testDebugUnitTest` + aapt2 校验 label |
-| `release` | main push / dispatch(非 skip) | 下载 APK → 单 tag `latest` 重建 release（清理旧 release/tag/artifact） |
+工作流：`.github/workflows/release.yml`
 
-- 版本：`versionCode` = 构建 epoch 秒（单调递增）；`versionName` = `YYYYMMDD`（北京时间）。
-- 触发条件：`push`（含 tag `v*`）、`pull_request`、`workflow_dispatch`。
+| 触发 | 行为 |
+|------|------|
+| `push` 到 `main` | 构建 release APK，启用 R8，直接创建/替换 GitHub Releases 的 `latest` |
+| `workflow_dispatch` | 手动构建并创建/替换 `latest` Release |
 
-## 5. 应用内更新使用方法
+发布流程：
+
+1. Checkout
+2. JDK 17 + Android SDK / build-tools 36.0.0
+3. `assembleRelease -PminifyRelease=true`
+4. 从 APK 读取 `versionName/versionCode`
+5. 删除已有 `latest` Release/tag
+6. 直接将 APK 上传到新的 `latest` Release
+
+工作流不使用 Actions Artifact，不执行独立的测试 Job，也不再维护单独的 build/release 两个 Job。
+
+## 5. 版本号
+
+- `versionCode`：构建时 Unix epoch 秒数，单调递增。
+- `versionName`：北京时间 `YYYYMMDD`。
+- 同一天多次构建时 `versionName` 相同，更新判断以 `versionCode` 为主。
+
+## 6. 应用内更新
 
 桌面 → 设置 → 通用 → **检查更新**。
-- 自动检查：App 启动 24h 节流一次。
-- 手动检查：立即执行，发现新版本需用户确认后 `PackageInstaller` 安装（system app 静默，不弹确认）。
 
-## 6. 运行时的系统前提（特权依赖）
+- 自动检查：App 启动后 24h 节流一次。
+- 手动检查：立即执行。
+- 更新源：GitHub Releases 的 `latest`。
+- 下载完成后通过 `PackageInstaller` session 安装；system app 环境下可静默安装。
+
+## 7. 运行时的系统前提
 
 | 能力 | 依赖 |
 |------|------|
-| VD 承载三方应用 | system uid + `INTERNAL_SYSTEM_WINDOW` + `REAL_GET_TASKS` |
-| 内存清理 `forceStopPackageAsUser` | system uid（反射）+ `FORCE_STOP_PACKAGES` |
-| 静默安装 | `REQUEST_INSTALL_PACKAGES` + system 特权 / `sharedUserId` |
-| 车机 GPS 车速 IPC | 本机须已装 `com.syu.ms` 服务（`bindService("com.syu.ms.toolkit")`）；缺失时 `SpeedClient` 自动退避不空转 |
-| 导航数据 | 高德地图发布 `AUTONAVI_STANDARD_BROADCAST_SEND` 广播 |
-
-## 7. 运行提示
-
-- `MediaHelper` 未授权（无 MEDIA_CONTENT_CONTROL）时 UI 显示"未授权 / 无法读取媒体会话"。
-- AIDL 改动必须在末尾追加（transaction 号顺序固定）。
+| VD 承载三方应用 | system uid + `INTERNAL_SYSTEM_WINDOW` 等系统权限 |
+| 内存清理 | system uid + `forceStopPackageAsUser` |
+| 静默安装 | system app / platform key + `PackageInstaller` |
+| 车机 GPS 车速 IPC | 本机 `com.syu.ms` 服务（`com.syu.ms.toolkit`）；缺失时 `SpeedClient` 自动退避 |
+| 导航数据 | 高德发布 `AUTONAVI_STANDARD_BROADCAST_SEND` 广播 |
 
 ## 8. 相关文档
 
 - [01-overview 整体架构](01-overview.md)
 - [02-modules 模块职责](02-modules.md)
+- [03-package-structure 包结构](03-package-structure.md)
+- [04-key-classes 关键类](04-key-classes.md)
 - [05-dependencies 依赖关系](05-dependencies.md)
 - [AGENTS.md](../../AGENTS.md)
