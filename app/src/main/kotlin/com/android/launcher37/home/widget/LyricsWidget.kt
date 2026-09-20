@@ -25,7 +25,6 @@ import com.android.launcher37.home.LrclibProvider
 import com.android.launcher37.home.Lyrics
 import com.android.launcher37.home.LyricsData
 import com.android.launcher37.home.LyricsProvider
-import com.android.launcher37.home.SdcardMusicStore
 
 /**
  * 歌词 Widget：封面 + 双语歌词行 + 播放控制（原 LyricsDelegate 逻辑迁移，自包含）。
@@ -59,6 +58,14 @@ class LyricsWidget(activity: Activity, spec: WidgetSpec) : WidgetView(activity, 
             tvTotal?.text = if (durationMs > 0) FormatUtils.formatMs(durationMs) else "00:00"
             progress?.progress = if (durationMs > 0) (positionMs * 1000 / durationMs).toInt() else 0
             this@LyricsWidget.onProgress(positionMs)
+        }
+        override fun onAlbumArtChanged(art: Bitmap?) {
+            if (art != null) {
+                ivCover?.setImageBitmap(art)
+                ivCover?.visibility = View.VISIBLE
+            } else {
+                ivCover?.visibility = View.GONE
+            }
         }
     }
 
@@ -331,11 +338,8 @@ class LyricsWidget(activity: Activity, spec: WidgetSpec) : WidgetView(activity, 
         }
         Dbg.i(TAG) { "onTrackChanged '$key' -> fetch lyrics (gen=${mGen + 1})" }
         setPlaceholder("歌词获取中…")
-        // 封面延后加载：未就绪前不显示专辑图片
-        ivCover?.visibility = View.GONE
         val gen = ++mGen
         SharedExecutor.io().execute {
-            // 1. 歌词优先：取词完成立即上屏
             val data = Lyrics.loadOrFetch(activity, mProvider, artist, title, 0)
             activity.runOnUiThread {
                 if (gen != mGen || activity.isDestroyed || activity.isFinishing) {
@@ -343,20 +347,6 @@ class LyricsWidget(activity: Activity, spec: WidgetSpec) : WidgetView(activity, 
                     return@runOnUiThread
                 }
                 applyData(data)
-            }
-            // 2. 封面延后：歌词上屏后再下载（cover.jpg 缓存后直接读文件）
-            val info = data?.songInfo
-            val cover = if (info != null && info.cover.isNotBlank()) {
-                try { SdcardMusicStore.loadCover(info) } catch (_: Exception) { null }
-            } else null
-            activity.runOnUiThread {
-                if (gen != mGen || activity.isDestroyed || activity.isFinishing) return@runOnUiThread
-                if (cover != null) {
-                    ivCover?.setImageBitmap(cover)
-                    ivCover?.visibility = View.VISIBLE
-                } else {
-                    ivCover?.visibility = View.GONE
-                }
             }
         }
     }

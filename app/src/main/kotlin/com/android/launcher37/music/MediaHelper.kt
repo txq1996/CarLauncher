@@ -3,6 +3,7 @@ import com.android.launcher37.music.MusicLauncher
 import com.android.launcher37.util.MainThread
 import com.android.launcher37.data.MemoryCleaner
 import android.content.Context
+import android.graphics.Bitmap
 import android.media.MediaMetadata
 import android.media.session.MediaController
 import android.media.session.MediaSessionManager
@@ -32,6 +33,7 @@ class MediaHelper(
         fun onTrackChanged(title: String, artist: String)
         fun onPlayingStateChanged(playing: Boolean)
         fun onProgress(positionMs: Long, durationMs: Long)
+        fun onAlbumArtChanged(art: Bitmap?) {}
     }
 
     companion object {
@@ -321,6 +323,7 @@ class MediaHelper(
         var title = "未在播放"
         var artist = ""
         mDurationMs = 0
+        var art: Bitmap? = null
         if (c != null) {
             val meta = c.metadata
             if (meta != null) {
@@ -332,9 +335,12 @@ class MediaHelper(
                 if (t != null && t.isNotEmpty()) title = t.toString()
                 if (a != null && a.isNotEmpty()) artist = a.toString()
                 mDurationMs = meta.getLong(MediaMetadata.METADATA_KEY_DURATION)
+                art = meta.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART)
+                    ?: meta.getBitmap(MediaMetadata.METADATA_KEY_ART)
             }
         }
         mUi.onTrackChanged(title, artist)
+        mUi.onAlbumArtChanged(art)
     }
 
     private fun refreshPlayState() {

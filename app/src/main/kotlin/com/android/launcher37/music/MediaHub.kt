@@ -1,5 +1,6 @@
 package com.android.launcher37.music
 import android.content.Context
+import android.graphics.Bitmap
 import java.util.concurrent.CopyOnWriteArrayList
 
 /**
@@ -52,5 +53,9 @@ object MediaHub : MediaHelper.UiCallback {
 
     override fun onProgress(positionMs: Long, durationMs: Long) {
         for (ui in uis) runCatching { ui.onProgress(positionMs, durationMs) }
+    }
+
+    override fun onAlbumArtChanged(art: Bitmap?) {
+        for (ui in uis) runCatching { ui.onAlbumArtChanged(art) }
     }
 }
