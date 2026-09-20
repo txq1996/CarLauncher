@@ -1,5 +1,4 @@
 package com.android.launcher37.data
-import com.android.launcher37.BuildConfig
 import com.android.launcher37.data.UpdateVersion
 import com.android.launcher37.util.MainThread
 import com.android.launcher37.util.Prefs
@@ -12,7 +11,6 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageInstaller
-import android.content.pm.PackageManager
 import com.android.launcher37.IPipService
 import com.android.launcher37.pip.PipService
 import android.content.ComponentName
@@ -21,7 +19,6 @@ import android.os.IBinder
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.os.Build
-import android.os.Handler
 import android.util.Log
 import android.widget.Toast
 import org.json.JSONObject
@@ -388,20 +385,8 @@ class UpdateChecker(
         "0"
     }
 
-    /**
-     * 当前安装包的 versionCode（构建 epoch 秒数；失败兜底 0L）。
-     * SP `test_fake_local_code` 测试后门仅在 debug 构建生效（外部可写伪造值强制走
-     * 下载路径）；release 构建一律读真实 versionCode。
-     */
+    /** 当前安装包的 versionCode（构建 epoch 秒数；失败兜底 0L）。 */
     private fun currentVersionCode(): Long {
-        if (BuildConfig.DEBUG) {
-            val fake = mApp.getSharedPreferences(Prefs.FILE, Context.MODE_PRIVATE)
-                .getLong("test_fake_local_code", -1L)
-            if (fake >= 0L) {
-                Log.i(TAG, "[Updater] currentVersionCode overridden by SP: $fake")
-                return fake
-            }
-        }
         return try {
             val pi = mApp.packageManager.getPackageInfo(mApp.packageName, 0)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {

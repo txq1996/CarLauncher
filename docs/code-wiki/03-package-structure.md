@@ -5,7 +5,7 @@
 ## 1. 目录总览
 
 ```
-/workspace
+CarLauncher
 ├── app/
 │   └── src/main/
 │       ├── aidl/                      # AIDL 接口（跨进程契约）
@@ -35,7 +35,7 @@
 ### `com.android.launcher37`（根包）
 | 文件 | 说明 |
 |------|------|
-| `LauncherApp.kt` | Application / 全局 activeHost |
+| `LauncherApp.kt` | Application / 进程级共享 client 初始化 |
 | `LauncherActivity.kt` | 主 Activity |
 | `SettingsActivity.kt` | 设置页 |
 
@@ -62,12 +62,12 @@ AmapNaviListener · MapActions · MapApps · MapFeature · MapPipHost · NaviTex
 PipService
 
 ### `util/`
-Dbg · FormatUtils · HoloPopup · IconCache · IconNormalizer · MainThread · Prefs · SharedExecutor · SysProps · WrapRecyclerView
+Dbg · FormatUtils · HoloPopup · IconCache · IconNormalizer · MainThread · Prefs · SharedExecutor · SysProps
 
 ## 3. 资源分层约定
 
 layout 按模块拆分到独立资源根，各目录内为标准 `res` 结构（`layout/` 子目录）；
-`values` / `drawable` 等仍留在主 `res`。构建时在 [app/build.gradle.kts](/workspace/app/build.gradle.kts) 的 `sourceSets` 中合并：
+`values` / `drawable` 等仍留在主 `res`。构建时在 [app/build.gradle.kts](../../app/build.gradle.kts) 的 `sourceSets` 中合并：
 
 ```kotlin
 res.srcDirs(

@@ -74,15 +74,14 @@ adb install -r app\build\outputs\apk\release\app-release.apk
 | 车机 GPS 车速 IPC | 本机须已装 `com.syu.ms` 服务（`bindService("com.syu.ms.toolkit")`）；缺失时 `SpeedClient` 自动退避不空转 |
 | 导航数据 | 高德地图发布 `AUTONAVI_STANDARD_BROADCAST_SEND` 广播 |
 
-## 7. 调试提示
+## 7. 运行提示
 
-- 更新强制走下载路径：往 `Prefs.FILE` 写 `test_fake_local_code`（epoch 秒）伪造"本地更老"。
 - `MediaHelper` 未授权（无 MEDIA_CONTENT_CONTROL）时 UI 显示"未授权 / 无法读取媒体会话"。
 - AIDL 改动必须在末尾追加（transaction 号顺序固定）。
 
 ## 8. 相关文档
 
-- [01-overview 整体架构](/workspace/docs/code-wiki/01-overview.md)
-- [02-modules 模块职责](/workspace/docs/code-wiki/02-modules.md)
-- [05-dependencies 依赖关系](/workspace/docs/code-wiki/05-dependencies.md)
-- [AGENTS.md](/workspace/AGENTS.md)
+- [01-overview 整体架构](01-overview.md)
+- [02-modules 模块职责](02-modules.md)
+- [05-dependencies 依赖关系](05-dependencies.md)
+- [AGENTS.md](../../AGENTS.md)

@@ -6,7 +6,6 @@ import com.android.launcher37.drawer.DrawerOverlay
 import com.android.launcher37.drawer.DrawerStats
 import com.android.launcher37.drawer.DrawerAdapter
 import com.android.launcher37.data.SplitRepository
-import com.android.launcher37.util.Dbg
 import com.android.launcher37.data.Store
 import com.android.launcher37.util.Prefs
 import com.android.launcher37.data.MemoryCleaner
@@ -16,7 +15,6 @@ import com.android.launcher37.data.AppQuery
 import com.android.launcher37.drawer.DrawerActions
 import android.app.Activity
 import android.content.Context
-import android.content.pm.ResolveInfo
 import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.View
@@ -46,7 +44,6 @@ object AppDrawer {
     private var sDismissListeners: MutableList<Runnable> = mutableListOf()
 
     fun show(activity: Activity) {
-        Dbg.i("VDFocusDbg") { "AppDrawer.show()" }  // debug-point lifecy-v1
         showInternal(activity)
     }
 

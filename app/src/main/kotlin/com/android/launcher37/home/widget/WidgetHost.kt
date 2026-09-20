@@ -3,12 +3,9 @@ import com.android.launcher37.R
 import com.android.launcher37.util.Dbg
 
 import android.app.Activity
-import android.view.MotionEvent
 import android.view.View
-import android.view.ViewGroup
 import android.widget.FrameLayout
 import kotlin.math.max
-import kotlin.math.min
 
 /**
  * 主页 Widget 容器（单页）：加载布局 → 创建 Widget → 绝对定位装配 → 设计模式 → 保存。

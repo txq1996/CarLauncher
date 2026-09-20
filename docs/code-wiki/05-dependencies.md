@@ -4,13 +4,13 @@
 
 ## 1. Gradle / 第三方依赖
 
-官方 Gradle 依赖根外仅一个运行时三方库，其余均为 Android 框架 / Kotlin 标准库：
+项目没有额外的运行时三方库，其余均为 Android 框架 / Kotlin 标准库：
 
 | 依赖 | 版本 | 用途 |
 |------|------|------|
-| `androidx.recyclerview:recyclerview` | 1.3.2 | 设置页排序/隐藏列表 + ItemTouchHelper 长按拖拽（**唯一第三方运行时依赖**） |
+| 无 | — | — |
 
-Gradle 插件（`/workspace/build.gradle.kts`）：
+Gradle 插件（[build.gradle.kts](../../build.gradle.kts)）：
 
 | 插件 | 版本 |
 |------|------|
@@ -29,7 +29,7 @@ flowchart LR
     VdWidget --> MapPipHost --> PIPAIDL(AIDL IPipService) --> PipService
     SpeedWidget --> NTC[[NaviTextClient]]
     SpeedWidget --> SpeedC[[SpeedClient]] --> SYU(syu.ipc AIDL) --> com.syu.ms
-    Store -. activeHost 查询 .-> LauncherApp
+    Store -. PageHost.instance 查询 .-> PageHost
     MemoryCleaner -. 查询保护包 .-> LauncherActivity
     DrawerOverlay --> MemoryCleaner
     UpdateDelegate --> UpdateChecker
@@ -69,7 +69,7 @@ flowchart LR
 - **AIDL 契约稳定性**：`IPipService` / `com.syu.ipc` 方法顺序 = transaction 号，**只允许末尾追加**。
 - **system 特权依赖链**：
   `sharedUserId=android.uid.system` + platform key 签名 → 持有 INTERNAL_SYSTEM_WINDOW /
-  REAL_GET_TASKS / 静默安装 / forceStop 等特权。详见 [AndroidManifest.xml](/workspace/app/src/main/AndroidManifest.xml)。
+  REAL_GET_TASKS / 静默安装 / forceStop 等特权。详见 [AndroidManifest.xml](../../app/src/main/AndroidManifest.xml)。
 - **签名**：`keys/keystore.jks`，alias/password `android/android`。
 - **privapp 白名单**：`privapp-permissions-com.android.launcher37.xml`，需并入车机系统镜像 privapp 权限白名单。
 

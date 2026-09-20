@@ -1,6 +1,5 @@
 package com.android.launcher37.drawer
 import com.android.launcher37.drawer.DrawerOverlay
-import com.android.launcher37.util.Dbg
 import android.app.Service
 import android.content.Intent
 import android.os.IBinder
@@ -12,7 +11,6 @@ import android.os.IBinder
  */
 class DrawerService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        Dbg.i("VDFocusDbg") { "DrawerService.onStartCommand (悬浮窗路径)" }  // debug-point lifecy-v1
         if (DrawerOverlay.isShowing()) {
             DrawerOverlay.dismiss()
             stopSelf()

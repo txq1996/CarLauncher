@@ -3,7 +3,6 @@ import com.android.launcher37.music.MediaHelper
 import com.android.launcher37.util.MainThread
 import android.app.Activity
 import android.content.Intent
-import android.os.Handler
 
 /**
  * 音乐应用冷启动 + 轮询唤醒/回桌面。

@@ -8,7 +8,6 @@ import android.media.MediaMetadata
 import android.media.session.MediaController
 import android.media.session.MediaSessionManager
 import android.media.session.PlaybackState
-import android.os.Handler
 import android.os.SystemClock
 import android.util.Log
 import com.android.launcher37.util.Dbg

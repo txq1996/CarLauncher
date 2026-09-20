@@ -8,7 +8,7 @@
 
 | 文件 | 职责 |
 |------|------|
-| `LauncherApp.kt` | `Application` 单例。跨 Activity 持有 `activeHost: PageHost?`；`onCreate` 启动 `AmapNaviListener` |
+| `LauncherApp.kt` | `Application` 单例。`onCreate` 启动导航监听并 attach 进程级共享 client |
 | `LauncherActivity.kt` | 主 Activity（`launchMode=singleTask`，`HOME` + `LAUNCHER` intent-filter）。装配 `PageHost`、`UpdateDelegate`、VD，处理状态栏切换/设计器退出 |
 | `SettingsActivity.kt` | 设置页（应用排序/隐藏、字号、检查更新等） |
 
@@ -85,7 +85,7 @@ GitHub API `releases/latest` → 解析 `UpdateInfo` → 版本比较 → 挂起
 | `DrawerAdapter.kt` | 抽屉 Grid 适配 |
 | `DrawerActions.kt` | 抽屉项点击动作分发（启动/内存清理/分屏/VD） |
 | `DrawerOverlay.kt` | 全应用悬浮窗（`SYSTEM_ALERT_WINDOW`） |
-| `DrawerService.kt` | 抽屉/split 服务容器 |
+| `DrawerService.kt` | 抽屉悬浮窗服务宿主 |
 | `DrawerStats.kt` | 统计信息 |
 
 ## 8. `util` — 平台工具
@@ -100,7 +100,6 @@ GitHub API `releases/latest` → 解析 `UpdateInfo` → 版本比较 → 挂起
 | `HoloPopup.kt` | Holo 风格弹窗 |
 | `Dbg.kt` | 调试输出 |
 | `SysProps.kt` | 系统属性读取 |
-| `WrapRecyclerView.kt` | 支持测量包装的 RecyclerView（设置页列表） |
 
 ## 9. `com.syu.ipc` — 车机 IPC AIDL 适配
 
@@ -109,5 +108,5 @@ GitHub API `releases/latest` → 解析 `UpdateInfo` → 版本比较 → 挂起
 
 ## 10. AIDL 跨进程契约
 
-- `IPipService.aidl`：launcher ↔ `:pip` 进程（多槽位 VD）。见 [04-key-classes](/workspace/docs/code-wiki/04-key-classes.md)。
+- `IPipService.aidl`：launcher ↔ `:pip` 进程（多槽位 VD）。见 [04-key-classes](04-key-classes.md)。
 - `com.syu.ipc/*.aidl`：与 `com.syu.ms` 车机服务通信。

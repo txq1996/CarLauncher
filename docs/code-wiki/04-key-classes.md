@@ -8,26 +8,25 @@
 
 ## 1. 入口与全局
 
-### `LauncherApp`（[LauncherApp.kt](/workspace/app/src/main/kotlin/com/android/launcher37/LauncherApp.kt)）
-- `activeHost: PageHost?`：跨 Activity 全局主页 host，`LauncherActivity.onCreate` 赋值、`onDestroy` 清空。供 `Store.launchApp` / `MemoryCleaner` / `DrawerOverlay` 查询 VD 绑定包名。
-- `onCreate()`：`AmapNaviListener.start(this)` 启动高德广播全数据监听。
+### `LauncherApp`（[LauncherApp.kt](../../app/src/main/kotlin/com/android/launcher37/LauncherApp.kt)）
+- `onCreate()`：启动高德广播全数据监听，并 attach 车速、导航文字、媒体会话等进程级共享 client。
 
-### `LauncherActivity`（[LauncherActivity.kt](/workspace/app/src/main/kotlin/com/android/launcher37/LauncherActivity.kt)）
+### `LauncherActivity`（[LauncherActivity.kt](../../app/src/main/kotlin/com/android/launcher37/LauncherActivity.kt)）
 `Activity`，`singleTask`。
-- `onCreate`：HOME/Drawer 分发布局、装配 `PageHost`、注册 `LauncherApp.activeHost`、初始化 `UpdateDelegate`。
+- `onCreate`：HOME/Drawer 分发布局、装配 `PageHost`、初始化 `UpdateDelegate`。
 - 关键成员：`playingPkgs()` / `vdPkgs()`（供 `MemoryCleaner` 保护集合）、`applyStatusBarVisibility`、`exitDesign`。
-- 生命周期：`onDestroy` 清 `activeHost`。
+- 生命周期：`onDestroy` 销毁当前 `PageHost` 并清理 Widget。
 
 ---
 
 ## 2. Widget 框架（`home/widget`）
 
-### `PageHost`（[PageHost.kt](/workspace/app/src/main/kotlin/com/android/launcher37/home/widget/PageHost.kt)）
+### `PageHost`（[PageHost.kt](../../app/src/main/kotlin/com/android/launcher37/home/widget/PageHost.kt)）
 管理单页 widget 组，桥接 Activity 与 `WidgetHost`。
 - `install(designRequested)`：加载 `LayoutRepository.loadActive` 布局，无则用默认，`rebuild(layout, designRequested)`。
 - `isDesignMode` / `onDesignerExit` / `onToggleStatusBar` 回调。
 
-### `WidgetHost`（[WidgetHost.kt](/workspace/app/src/main/kotlin/com/android/launcher37/home/widget/WidgetHost.kt)）
+### `WidgetHost`（[WidgetHost.kt](../../app/src/main/kotlin/com/android/launcher37/home/widget/WidgetHost.kt)）
 私有构造，单页容器。`companion.instance`：当前设计目标 host（静态，开发者用）。
 - `install(layout, sw, sh, designRequested)`：归一化布局并创建全部 Widget（支持同类型多实例）。
 - 碰撞检测：`collides`（双轴）/ `collidesH` / `collidesV`（单轴）/ `overlaps`（真实相交）。
@@ -43,14 +42,14 @@
 - `applySpec` / `onPropChanged(key,value)`：Spec 应用与属性变更实时应用。
 - `minSizeW/H`：最小尺寸。
 
-### `WidgetSpec` / `WidgetTypes` / `HomeLayout` / `NamedLayout`（[WidgetSpec.kt](/workspace/app/src/main/kotlin/com/android/launcher37/home/widget/WidgetSpec.kt)）
+### `WidgetSpec` / `WidgetTypes` / `HomeLayout` / `NamedLayout`（[WidgetSpec.kt](../../app/src/main/kotlin/com/android/launcher37/home/widget/WidgetSpec.kt)）
 - `WidgetSpec(id,type,x,y,w,h,visible,config)`：绝对定位数据模型。`config` 为 key→value 字符串。
 - `WidgetTypes`：`time/lyrics/speed/vd/applist` 常量 + `CATALOG`（设计器添加列表）。
 - `CFG_VD_PKG = "pkg"`：VD 绑定包名 key。
 - `HomeLayout(version,screenWidth,screenHeight,widgets,gap,margin,hideStatusBar)`：单页完整布局。
 - `NamedLayout(name,pages)`：命名布局 = 名称 + 多页。
 
-### `WidgetProp`（[WidgetProp.kt](/workspace/app/src/main/kotlin/com/android/launcher37/home/widget/WidgetProp.kt)）
+### `WidgetProp`（[WidgetProp.kt](../../app/src/main/kotlin/com/android/launcher37/home/widget/WidgetProp.kt)）
 可编辑属性描述。`PropType { INT, BOOL, CHOICE, STRING, ORDER, SHOW_SIZE }`；`SHOW_SIZE` 为"开关+字号滑条"配对。
 
 ### `DesignerController`
@@ -72,18 +71,18 @@
 
 ## 3. 导航（`navi`）
 
-### `AmapNaviListener`（object，[AmapNaviListener.kt](/workspace/app/src/main/kotlin/com/android/launcher37/navi/AmapNaviListener.kt)）
+### `AmapNaviListener`（object，[AmapNaviListener.kt](../../app/src/main/kotlin/com/android/launcher37/navi/AmapNaviListener.kt)）
 - `start(ctx)`：注册广播；后续可 `addListener/removeListener`（主线程回调）。
 - 静态缓存：`lastNaviInfo` / `lastCruiseInfo` / `lastTrafficLight` / `lastCruiseTrafficLights` / `lastTmcJson` / `lastLaneJson` / `lastIntervalSpeed` / `dayNightState`。
 - 解析 KEY_TYPE：10001/60073/10019/13011/13012/12110。
 
-### `NaviTextClient`（[NaviTextClient.kt](/workspace/app/src/main/kotlin/com/android/launcher37/navi/NaviTextClient.kt)）
+### `NaviTextClient`（[NaviTextClient.kt](../../app/src/main/kotlin/com/android/launcher37/navi/NaviTextClient.kt)）
 - `Mode { IDLE, NAV, CRUISE }`；`NaviInfo` 聚合字段（`limitedSpeed` 等）。
 - 广播看门狗：`STALE_MS=10s` 超时按退出处理。
 - `turnIconRes(icon)`：高位 IC 转向类型 → 资源 id（19 个位图，日夜自动切换）。
 - 限速：`LIMITED_SPEED` 缺席回退 `CAMERA_SPEED`（有效值来自 12110）。
 
-### `SpeedClient`（[SpeedClient.kt](/workspace/app/src/main/kotlin/com/android/launcher37/navi/SpeedClient.kt)）
+### `SpeedClient`（[SpeedClient.kt](../../app/src/main/kotlin/com/android/launcher37/navi/SpeedClient.kt)）
 `ServiceConnection`。订阅 `CODE_GPS_SPEED=0x65` / `CODE_ACC_ON=0x32`；`speed==1` 归零滤噪；断线指数退避（1s→30s）。
 - `start()` / `stop()`：启停与绑定管理。
 
@@ -94,20 +93,20 @@
 
 ## 4. PIP 服务（`pip`）
 
-### `PipService`（[PipService.kt](/workspace/app/src/main/kotlin/com/android/launcher37/pip/PipService.kt)）
+### `PipService`（[PipService.kt](../../app/src/main/kotlin/com/android/launcher37/pip/PipService.kt)）
 `Service`，`:pip` 进程，常驻持有 VD。`LocalBinder : IPipService.Stub`。
 - `attachSurfaceToSlot(slotId, surface, w, h, launchDelayMs)`：建/复用 VD（`mSlots: HashMap<Int,Slot>`）。
 - `launchToSlot(pkg, delay, slot)`：在 VD 启动/搬移任务。
 - `forwardTouchToSlot` / `moveTaskToDisplay`：触摸注入与全屏搬移。
 - `getSlotDisplayId(slotId)`：未创建返回 -1。
 
-> AIDL 契约见 [IPipService.aidl](/workspace/app/src/main/aidl/com/android/launcher37/IPipService.aidl)：**方法顺序即 transaction 号，只允许末尾追加。**
+> AIDL 契约见 [IPipService.aidl](../../app/src/main/aidl/com/android/launcher37/IPipService.aidl)：**方法顺序即 transaction 号，只允许末尾追加。**
 
 ---
 
 ## 5. 音乐（`music`）
 
-### `MediaHelper`（[MediaHelper.kt](/workspace/app/src/main/kotlin/com/android/launcher37/music/MediaHelper.kt)）
+### `MediaHelper`（[MediaHelper.kt](../../app/src/main/kotlin/com/android/launcher37/music/MediaHelper.kt)）
 - 需 `MEDIA_CONTENT_CONTROL` 特权；`getActiveSessions(null)` + 监听自动跟播。
 - `start()`：初次 evaluate + 预热重评估（100ms~6s×5）+ 周期重刷 `playingPackages`；`stop()` 清理所有回调。
 - 关键方法：`play(pkg)`（返回 0/1/-1）、`prev/next/togglePlay`、`getController`、`hasMediaSession`、`getPlaybackState`。
@@ -122,17 +121,17 @@
 
 ## 6. 数据 / 动作（`data`）
 
-### `Store`（object，[Store.kt](/workspace/app/src/main/kotlin/com/android/launcher37/data/Store.kt)）
+### `Store`（object，[Store.kt](../../app/src/main/kotlin/com/android/launcher37/data/Store.kt)）
 - 标识 `pkg/cls`；`pkgOf(id)` / `label` / `icon`（LRU 缓存）+ `normalizedIcon/Glyph/Split/Emoji`。
 - `launchApp(c, id)`：若目标是 VDWidget 承载的 App 且任务在 VD 上，先 `expandVdToFullscreen` 全屏再启动。
 - `launchSplit(c, leftId, rightId)`：发 `com.syu.splitscreenbutton` 广播 + 反射 `resizeDockedStack`（默认比例 65%）。
 - 抽屉持久化：`drawerOrder` / `drawerHidden` + 保存。
 
-### `MemoryCleaner`（object，[MemoryCleaner.kt](/workspace/app/src/main/kotlin/com/android/launcher37/data/MemoryCleaner.kt)）
+### `MemoryCleaner`（object，[MemoryCleaner.kt](../../app/src/main/kotlin/com/android/launcher37/data/MemoryCleaner.kt)）
 - `clean(c, playingPkgs?, vdPkgs?)`：遍历 `runningAppProcesses`，uid ≥ `FIRST_APPLICATION_UID` 且非保护（自身/播放音乐/VD 承载应用）则 `forceStopPackageAsUser`（反射，需 system uid）。返回释放 MB。
 - `cleanFromUi(a)`：UI 入口，从 `LauncherActivity` 取保护集合；`cleanAsync` 调度到 `SharedExecutor.io()` 异步执行（forceStop 同步 binder，避免主线程 ANR），Toast 回主线程。
 
-### `UpdateChecker`（[UpdateChecker.kt](/workspace/app/src/main/kotlin/com/android/launcher37/data/UpdateChecker.kt)）
+### `UpdateChecker`（[UpdateChecker.kt](../../app/src/main/kotlin/com/android/launcher37/data/UpdateChecker.kt)）
 - `checkOnLaunch()`（24h 节流） / `checkManually()` / `confirmUpdate()` / `release()`。
 - `Listener`：`onUpdateStart/Found/UpToDate/Progress/Error`。
 - `data class UpdateInfo(tag,versionName,versionCode,apkUrl,notes,sizeBytes)`。
@@ -166,4 +165,4 @@
 - `MainThread.handler`：主线程 Handler。
 - `SharedExecutor.io()`：2 线程 fixed pool，全局唯一 IO 池（**禁止自建 Executor**）。
 - `Prefs.of(c)` / `Prefs.FILE`：SP 封装。
-- `FormatUtils` / `HoloPopup` / `IconCache` / `IconNormalizer` / `Dbg` / `SysProps` / `WrapRecyclerView`。
+- `FormatUtils` / `HoloPopup` / `IconCache` / `IconNormalizer` / `Dbg` / `SysProps`。

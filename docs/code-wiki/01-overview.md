@@ -37,7 +37,7 @@
 │   HomeWidget(Time/Lyrics/Speed/VD/AppList) · DrawerService  │
 ├────────────────────────────────────────────────────────────┤
 │  Application / 全局状态                                     │
-│   LauncherApp（activeHost 全局入口）· AppDrawer(object)     │
+│   LauncherApp（进程级客户端入口）· AppDrawer(object)         │
 ├────────────────────────────────────────────────────────────┤
 │  Domain / 业务逻辑                                          │
 │   Widget 框架（WidgetHost/PageHost/Designer/WidgetView）    │
@@ -72,15 +72,15 @@ flowchart TD
     UD --> UC[UpdateChecker]
     MS[MemoryCleaner] -. 查询保护包 .-> A
     APP[LauncherApp] --> ANL[AmapNaviListener]
-    ST[Store] -. activeHost 查询 .-> APP
+    ST[Store] -. PageHost.instance 查询 .-> H
 ```
 
 ## 5. 关键设计约定
 
-- **跨模块查询**：无 Activity 上下文的调用方通过 `LauncherApp.activeHost`（全局 `PageHost`
-  引用，Activity `onCreate` 赋值 / `onDestroy` 清空）查询 VD/播放保护集合。
+- **跨模块查询**：无 Activity 上下文的调用方通过 `PageHost.instance`（当前主页 host）查询 VD
+  绑定包名和相关状态；host 创建/销毁时统一维护该入口。
 - **线程模型**：网络/IO 统一走 `SharedExecutor.io()`（禁止自建 Executor）；UI 回调经
-  `MainThread.handler` 回主线程。见 [05-dependencies](/workspace/docs/code-wiki/05-dependencies.md)。
+  `MainThread.handler` 回主线程。见 [05-dependencies](05-dependencies.md)。
 - **AIDL 稳定性**：所有 AIDL 方法顺序即 transaction 号，只允许在末尾追加，禁止改动既有方法。
 - **导航数据非侵入**：`AmapNaviListener` 与 `NaviTextClient` 各自独立 `registerReceiver`
   监听同一 `AUTONAVI_STANDARD_BROADCAST_SEND`，Android 框架向所有 receiver 派发，可共存。
@@ -91,15 +91,15 @@ flowchart TD
 | 组件 | 触发方式 | 生命周期关键点 |
 |------|----------|----------------|
 | `LauncherApp.onCreate` | App 启动 | 启动 `AmapNaviListener` |
-| `LauncherActivity.onCreate` | HOME | 建 `PageHost`、注入 `LauncherApp.activeHost`、建 `UpdateDelegate`、装 Widget/VD |
-| `LauncherActivity.onDestroy` | 退出 | 清空 `activeHost` |
+| `LauncherActivity.onCreate` | HOME | 建 `PageHost`、建 `UpdateDelegate`、装 Widget/VD |
+| `LauncherActivity.onDestroy` | 退出 | 销毁当前 `PageHost` 并清理 Widget |
 | `PipService` | 显式 bind | 独立进程常驻，持有 VD 与导航任务 |
 | `DrawerService` | 抽屉/悬浮 | 独立悬浮窗服务（SYSTEM_ALERT_WINDOW） |
 
 ## 7. 文档导航
 
-- [02-modules：主要模块职责](/workspace/docs/code-wiki/02-modules.md)
-- [03-package-structure：包结构与文件清单](/workspace/docs/code-wiki/03-package-structure.md)
-- [04-key-classes：关键类与函数说明](/workspace/docs/code-wiki/04-key-classes.md)
-- [05-dependencies：依赖关系](/workspace/docs/code-wiki/05-dependencies.md)
-- [06-build-run：构建与运行](/workspace/docs/code-wiki/06-build-run.md)
+- [02-modules：主要模块职责](02-modules.md)
+- [03-package-structure：包结构与文件清单](03-package-structure.md)
+- [04-key-classes：关键类与函数说明](04-key-classes.md)
+- [05-dependencies：依赖关系](05-dependencies.md)
+- [06-build-run：构建与运行](06-build-run.md)

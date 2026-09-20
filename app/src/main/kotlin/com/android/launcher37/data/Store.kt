@@ -1,5 +1,4 @@
 package com.android.launcher37.data
-import com.android.launcher37.R
 import com.android.launcher37.util.IconNormalizer
 import com.android.launcher37.util.MainThread
 import com.android.launcher37.util.Prefs

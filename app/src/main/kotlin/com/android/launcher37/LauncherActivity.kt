@@ -2,7 +2,6 @@ package com.android.launcher37
 import com.android.launcher37.SettingsActivity
 import com.android.launcher37.R
 import com.android.launcher37.drawer.DrawerOverlay
-import com.android.launcher37.util.Dbg
 import com.android.launcher37.drawer.AppDrawer
 import com.android.launcher37.util.IconCache
 import com.android.launcher37.drawer.DrawerService
@@ -118,16 +117,8 @@ class LauncherActivity : Activity() {
         // onRestart→onStart→onNewIntent→onResume（API 28 为 onNewIntent→onStart），
         // 在此清零会把 onStop 留下的"被真 App 盖顶"证据在 onNewIntent 判定前擦掉。
         // 统一放到 onResume（两版本均晚于 onNewIntent）复位。
-        Dbg.i("VDFocusDbg") { "onStart stopped=$sLauncherStopped top=${dbgTop()}" }
         update?.checkOnLaunch()
     }
-
-    // #region debug-point lifecy-v1（仅日志，不改逻辑）
-    private fun dbgTop(): String = try {
-        (getSystemService(ACTIVITY_SERVICE) as android.app.ActivityManager)
-            .getRunningTasks(1).firstOrNull()?.topActivity?.flattenToString() ?: "null"
-    } catch (_: Exception) { "err" }
-    // #endregion
 
     /**
      * 快照当前系统顶部任务包名，供 onNewIntent 判定"触发前用户是否在本桌面"。
@@ -153,7 +144,6 @@ class LauncherActivity : Activity() {
         // stopped 标志在此复位而非 onStart：onResume 必在 onNewIntent 之后，
         // 不会擦掉 onStop 留给 am-start 判定的"被盖顶"证据。
         sLauncherStopped = false
-        Dbg.i("VDFocusDbg") { "onResume fg=${sLauncherForeground} focus=$mHasFocus lastPauseHadFocus=$sLastPauseHadFocus top=${dbgTop()}" }
         super.onResume()
         if (mAppDrawerPending) {
             mAppDrawerPending = false
@@ -176,12 +166,10 @@ class LauncherActivity : Activity() {
         sLauncherStopped = false
         sLastPauseHadFocus = mHasFocus
         snapshotTop()
-        Dbg.i("VDFocusDbg") { "onPause focus=$mHasFocus -> lastPauseHadFocus=$sLastPauseHadFocus lastTop=$sLastPauseTopPkg top=${dbgTop()}" }
         super.onPause()
     }
 
     override fun onStop() {
-        Dbg.i("VDFocusDbg") { "onStop focus=$mHasFocus top=${dbgTop()}" }
         // 置 stopped：其他 App 盖顶（浏览器等）必经此回调；VD 抢焦不触发。
         // 也刷新快照：launcher 已被 VD 抢焦成 paused 后，其他 App 盖顶不会再触发新的 onPause。
         sLauncherStopped = true
@@ -195,7 +183,6 @@ class LauncherActivity : Activity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        Dbg.i("VDFocusDbg") { "onNewIntent act=${intent.action} fromHome=${intent.hasCategory(Intent.CATEGORY_HOME)} mHasFocus=$mHasFocus lastPauseHadFocus=$sLastPauseHadFocus fg=$sLauncherForeground top=${dbgTop()}" }
         mNeedVdSync = true
         val isDesigner = intent.getBooleanExtra(EXTRA_DESIGNER, false)
         if (isDesigner && !mDesignMode) {
@@ -240,7 +227,6 @@ class LauncherActivity : Activity() {
             val onDesktop = sLastPauseHadFocus
                 || sLastPauseTopPkg == packageName
                 || !sLauncherStopped
-            Dbg.i("VDFocusDbg") { "am-start path: onDesktop=$onDesktop (hadFocus=$sLastPauseHadFocus topPkg=$sLastPauseTopPkg stopped=$sLauncherStopped)" }
             if (onDesktop) {
                 if (AppDrawer.isShowing() || DrawerOverlay.isShowing()) {
                     AppDrawer.dismissIfShowing()
@@ -336,7 +322,6 @@ class LauncherActivity : Activity() {
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
-        Dbg.i("VDFocusDbg") { "onWindowFocusChanged hasFocus=$hasFocus" }
         mHasFocus = hasFocus
         if (!hasFocus || host == null) return
         // 主题模式自愈：首帧窗口派发的 merged configuration 可能以系统 uiMode 覆盖
