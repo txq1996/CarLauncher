@@ -1,6 +1,8 @@
 package com.android.launcher37
 import com.android.launcher37.LauncherActivity
 import com.android.launcher37.R
+import com.android.launcher37.util.CompactDialog
+import com.android.launcher37.util.Ui
 import com.android.launcher37.drawer.DrawerAdapter
 import com.android.launcher37.data.SplitRepository
 import com.android.launcher37.pip.PipService
@@ -182,12 +184,7 @@ class SettingsActivity : Activity() {
      * 启动 LauncherActivity —— 进程保留，PipService 不受影响。
      */
     private fun restartLauncher() {
-        val intent = Intent(this, LauncherActivity::class.java).apply {
-            // 带 HOME category：重启后进桌面，而不是走"其他 App 上弹悬浮窗"路径
-            addCategory(Intent.CATEGORY_HOME)
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
-        }
-        startActivity(intent)
+        Ui.restartLauncher(this)
         finish()
     }
 
@@ -436,30 +433,14 @@ class SettingsActivity : Activity() {
     // ── 紧凑对话框共享骨架 ───────────────────────────
 
     /** 紧凑标题行（14px 字、18/9/18/3 内边距），替代系统 AlertDialog 大标题 */
-    private fun dialogTitle(text: String): TextView = TextView(this).apply {
-        this.text = text
-        setTextColor(getColor(R.color.foreground))
-        setTextSize(TypedValue.COMPLEX_UNIT_PX, 14f)
-        includeFontPadding = false
-        setPadding(18, 9, 18, 3)
-    }
+    private fun dialogTitle(text: String): TextView = CompactDialog.title(this, text)
 
     /** 紧凑正文（15px 字），替代系统 AlertDialog 大正文 */
-    private fun message(text: String): TextView = TextView(this).apply {
-        this.text = text
-        setTextColor(getColor(R.color.foreground))
-        setTextSize(TypedValue.COMPLEX_UNIT_PX, 15f)
-        includeFontPadding = false
-        setPadding(18, 12, 18, 0)
-    }
+    private fun message(text: String): TextView = CompactDialog.message(this, text)
 
     /** 通用按钮（复用 ThemeButton 样式）：用于对话框 取消/确认/删除 等 */
     private fun dialogButton(text: String, onClick: () -> Unit): Button =
-        Button(this).apply {
-            this.text = text
-            ThemeButtonUtil.apply(this)
-            setOnClickListener { onClick() }
-        }
+        CompactDialog.button(this, text, onClick)
 
     /**
      * 紧凑对话框骨架：14px 标题 + 内容 + 底部按钮行（按钮从右往左：取消在前），
@@ -470,26 +451,16 @@ class SettingsActivity : Activity() {
         root.addView(dialogTitle(title))
         root.addView(content)
         var dlg: AlertDialog? = null
-        val btnRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = android.view.Gravity.END
-            setPadding(18, 12, 12, 6)
-        }
-        buttons.forEach { (label, action) ->
-            btnRow.addView(dialogButton(label) { dlg?.dismiss(); action() })
-        }
-        root.addView(btnRow)
+        val rowItems = buttons.map { (label, action) ->
+            CompactDialog.button(this, label) { dlg?.dismiss(); action() } as View
+        }.toTypedArray()
+        root.addView(CompactDialog.buttonRow(this, *rowItems))
         dlg = AlertDialog.Builder(this).setView(root).create()
-        dlg.window?.setBackgroundDrawableResource(R.color.surface_highlight)
-        dlg.show()
-        dlg.window?.setLayout(
-            (resources.displayMetrics.widthPixels * 0.5f).toInt(),
-            android.view.ViewGroup.LayoutParams.WRAP_CONTENT
-        )
+        CompactDialog.showAndSize(dlg, 0.5f)
     }
 
-    /** dp→px（density 1.5） */
-    private fun px(v: Int): Int = (v * resources.displayMetrics.density + 0.5f).toInt()
+    /** dp→px */
+    private fun px(v: Int): Int = Ui.dp(this, v)
 
     // ── 应用选项卡（抽屉排序与隐藏 + 全部应用外观） ──────────────────────
 
@@ -656,10 +627,11 @@ class SettingsActivity : Activity() {
      */
     private fun bindFontSeek(box: LinearLayout, name: String, key: String, def: Int) {
         val max = if (key in FONT_RANGE_SMALL) 150 else 50
-        val row = LayoutInflater.from(this).inflate(R.layout.item_font_seek_row, box, false)
+        // 与普通滑条共用同一布局（样式逐字节相同，唯一差异 max 在运行时设置，故无需独立布局）
+        val row = LayoutInflater.from(this).inflate(R.layout.item_seek_row, box, false)
         row.findViewById<TextView>(R.id.seek_name).text = name
         val valTv = row.findViewById<TextView>(R.id.seek_value)
-        val bar = row.findViewById<SeekBar>(R.id.font_seek)
+        val bar = row.findViewById<SeekBar>(R.id.seek_bar)
         val cur = prefs().getInt(key, def).coerceIn(10, max)
         bar.max = max - 10
         bar.progress = cur - 10

@@ -114,6 +114,9 @@ class NaviTextClient(
          * ICON=17/18 在原 `ic_navi_island` 体系下需水平镜像显示；新 navinfo_icon*
          * 已自带左右区分，本项目保留镜像位标但**不应用**——若新资源后续被发现也要
          * 镜像，调回 true 即可。
+         *
+         * 【预留未接线】恒 `false` 的镜像位标，刻意保留不删除；调用点（`SpeedWidget`
+         * 的 `scaleX` 分支）一并保留。
          */
         @JvmStatic
         fun turnIconMirrored(icon: Int): Boolean = false

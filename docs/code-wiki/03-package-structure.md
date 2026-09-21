@@ -50,19 +50,25 @@ LyricsSource · UpdateDelegate
 
 ### `home/widget/`
 AppListWidget · DesignerController · LayoutRepository · LyricsWidget · MusicAppPicker ·
-PageHost · SpeedWidget · TimeWidget · VdWidget · WidgetHost · WidgetProp · WidgetSpec · WidgetView
+PageHost · SpeedWidget · StatusBarWidget · TimeWidget · VdWidget · WidgetHost · WidgetProp ·
+WidgetSpec · WidgetView
 
 ### `music/`
-MediaHelper · MusicLauncher
+MediaHelper · MediaHub · MusicLauncher
 
 ### `navi/`
-AmapNaviListener · MapActions · MapApps · MapFeature · MapPipHost · NaviTextClient · SpeedClient
+AmapNaviListener · MapActions · MapApps · MapFeature · MapPipHost · NaviSource · NaviTextClient ·
+SpeedClient · SpeedSource
 
 ### `pip/`
 PipService
 
 ### `util/`
-Dbg · FormatUtils · HoloPopup · IconCache · IconNormalizer · MainThread · Prefs · SharedExecutor · SysProps
+AppListPopup · CompactDialog · Dbg · FormatUtils · HoloPopup · IconCache · IconNormalizer ·
+MainThread · Prefs · SharedExecutor · SysProps · ThemeButtonUtil · ThemeMode · Ui
+
+> 公共入口：`Ui`（toast / dp / 回桌面 / 重启桌面）、`AppListPopup`（图标+文案选择弹窗）、
+> `CompactDialog`（紧凑对话框规格）。同类骨架请复用，不要在各处重新实现。
 
 ## 3. 资源分层约定
 

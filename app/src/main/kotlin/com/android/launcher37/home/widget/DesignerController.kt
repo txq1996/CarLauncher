@@ -1,9 +1,11 @@
 package com.android.launcher37.home.widget
 import com.android.launcher37.R
+import com.android.launcher37.data.AppQuery
+import com.android.launcher37.util.CompactDialog
+import com.android.launcher37.util.Ui
 
 import android.app.Activity
 import android.app.AlertDialog
-import android.content.Intent
 import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.MotionEvent
@@ -226,13 +228,7 @@ class DesignerController(
             orientation = LinearLayout.VERTICAL
         }
         // 紧凑标题栏：单行标题（改动实时生效，点空白处关闭）
-        root.addView(TextView(activity).apply {
-            text = "属性 - ${w.displayName}"
-            setTextColor(activity.resources.getColor(R.color.foreground, activity.theme))
-            setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, 14f)
-            includeFontPadding = false
-            setPadding(18, 9, 18, 3)
-        })
+        root.addView(CompactDialog.title(activity, "属性 - ${w.displayName}"))
         val box = LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(18, 3, 18, 12)
@@ -261,9 +257,7 @@ class DesignerController(
         val dialog = AlertDialog.Builder(activity)
             .setView(root)
             .create()
-        dialog.window?.setBackgroundDrawableResource(R.color.surface_highlight)
-        dialog.show()
-        dialog.window?.setLayout(dialogW, ViewGroup.LayoutParams.WRAP_CONTENT)
+        CompactDialog.showAndSize(dialog, 0.55f)
     }
 
     /** 属性行：左侧名称 + 右侧控件（SHOW_SIZE=开关+字号滑条 / BOOL=开关 / INT=滑条 / CHOICE=选择 / STRING=输入 / ORDER=行序） */
@@ -476,17 +470,8 @@ class DesignerController(
 
     // ── VD 承载 App 选择 ─────────────────────────────
 
-    /** 全部可启动应用（label to packageName，字典序） */
-    private fun launcherApps(): List<Pair<String, String>> = try {
-        activity.packageManager.queryIntentActivities(
-            Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0
-        ).mapNotNull { ri ->
-            val label = ri.loadLabel(activity.packageManager)?.toString() ?: return@mapNotNull null
-            label to ri.activityInfo.packageName
-        }.distinctBy { it.second }.sortedBy { it.first }
-    } catch (_: Throwable) {
-        emptyList()
-    }
+    /** 全部可启动应用（label to packageName，字典序）：统一走 [AppQuery.launcherLabelPkg] */
+    private fun launcherApps(): List<Pair<String, String>> = AppQuery.launcherLabelPkg(activity)
 
     /** VD 添加：必须选择一个承载 App（未选则不添加）；同页已被其他 VD 使用的 App 不展示 */
     private fun showVdAppPicker(onPicked: (String) -> Unit) {
@@ -507,13 +492,7 @@ class DesignerController(
     // ── 紧凑对话框共享骨架 ───────────────────────────
 
     /** 紧凑标题行（14px 字、18/9/18/3 内边距），替代系统 AlertDialog 大标题 */
-    private fun dialogTitle(text: String): TextView = TextView(activity).apply {
-        this.text = text
-        setTextColor(activity.resources.getColor(R.color.foreground, activity.theme))
-        setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, 14f)
-        includeFontPadding = false
-        setPadding(18, 9, 18, 3)
-    }
+    private fun dialogTitle(text: String): TextView = CompactDialog.title(activity, text)
 
     /**
      * 紧凑列表对话框：48px 行高 15px 字，点选项回调并关闭，点空白关闭。
@@ -570,10 +549,8 @@ class DesignerController(
         )
         root.addView(scroll)
         dialog = AlertDialog.Builder(activity).setView(root).create()
-        dialog.window?.setBackgroundDrawableResource(R.color.surface_highlight)
         if (onCancel != null) dialog.setOnDismissListener { if (!picked) onCancel() }
-        dialog.show()
-        dialog.window?.setLayout(dialogW, ViewGroup.LayoutParams.WRAP_CONTENT)
+        CompactDialog.showAndSize(dialog, 0.55f)
     }
 
     /** px 固定尺寸勾选框（checkbox_px：28px，选中实心+对勾/未选描边），不随密度/字体缩放 */
@@ -592,7 +569,5 @@ class DesignerController(
         sb.splitTrack = false
     }
 
-    private fun toast(msg: String) {
-        android.widget.Toast.makeText(activity, msg, android.widget.Toast.LENGTH_SHORT).show()
-    }
+    private fun toast(msg: String) = Ui.toast(activity, msg)
 }

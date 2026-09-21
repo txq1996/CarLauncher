@@ -12,20 +12,15 @@ import com.android.launcher37.data.MemoryCleaner
 import com.android.launcher37.util.SharedExecutor
 import com.android.launcher37.util.ThemeMode
 import com.android.launcher37.data.AppQuery
+import com.android.launcher37.util.AppListPopup
 import com.android.launcher37.drawer.DrawerActions
 import android.app.Activity
 import android.content.Context
 import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.View
-import android.view.ViewGroup
-import android.widget.AdapterView
-import android.widget.BaseAdapter
 import android.widget.GridView
-import android.widget.ImageView
-import android.widget.ListView
 import android.widget.PopupWindow
-import android.widget.TextView
 import android.widget.Toast
 
 /**
@@ -83,53 +78,28 @@ object AppDrawer {
         val themed: Context = HoloPopup.themedContext(activity)
         val content: View = LayoutInflater.from(themed).inflate(R.layout.dialog_app_drawer, null)
         val popup = PopupWindow(content, DrawerActions.drawerWidthPx(activity), DrawerActions.drawerHeightPx(activity), true).apply {
-            setBackgroundDrawable(themed.getDrawable(R.drawable.bg_drawer_dialog))
+            setBackgroundDrawable(themed.getDrawable(R.drawable.bg_popup_panel))
             isOutsideTouchable = true
             showAtLocation(activity.window.decorView, Gravity.CENTER, 0, 0)
         }
         sPopup = popup
-        val p = Prefs.of(activity)
-        val titleSize = p.getInt(SettingsActivity.KEY_TS_TIME, 28)
-        val labelSize = p.getInt(SettingsActivity.KEY_DRAWER_LABEL_SIZE, 17)
-        val tvTitle = content.findViewById<TextView>(R.id.tv_drawer_title)
-        tvTitle.text = "全部应用"
-        tvTitle.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, titleSize.toFloat())
-        val tvStats = content.findViewById<TextView>(R.id.tv_drawer_stats)
-        tvStats.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, (labelSize * 0.9f).toFloat())
-        DrawerStats.start(activity, tvStats) {
-            popup.isShowing && !activity.isDestroyed && !activity.isFinishing
-        }
+        // 内容装配（标题/字号/状态 ticker/格子点击分发）与悬浮窗共用同一实现
+        DrawerActions.bindContent(
+            activity, content,
+            alive = { popup.isShowing && !activity.isDestroyed && !activity.isFinishing },
+            onDismiss = { popup.dismiss() },
+            onClean = { MemoryCleaner.cleanFromUi(activity) },
+            onSplitNew = { pickNewSplitItem(activity, popup) }
+        )
         popup.setOnDismissListener {
             if (sPopup === popup) sPopup = null
             DrawerStats.stop()
             notifyDismiss()
         }
-        val grid = content.findViewById<GridView>(R.id.drawer_grid)
-        content.findViewById<View>(R.id.btn_drawer_close).setOnClickListener { popup.dismiss() }
-
-        grid.onItemClickListener = AdapterView.OnItemClickListener { _, view, _, _ ->
-            val tagStr = view.tag as? String ?: return@OnItemClickListener
-            DrawerActions.handleNormal(
-                activity, tagStr,
-                onDismiss = { popup.dismiss() },
-                onClean = { MemoryCleaner.cleanFromUi(activity) },
-                onSplitNew = { pickNewSplitItem(activity, popup) }
-            )
-        }
-
-        grid.onItemLongClickListener = AdapterView.OnItemLongClickListener { _, view, _, _ ->
-            val tagStr = view.tag as? String
-            if (tagStr != null && tagStr.startsWith(DrawerAdapter.SPLIT_PREFIX)) {
-                val id = tagStr.substring(DrawerAdapter.SPLIT_PREFIX.length)
-                DrawerActions.removeSplitAndRefresh(activity, grid, id)
-            }
-            true
-        }
-
         // 适配器/格子用应用上下文（不持 Activity），包一层主题模式夜位，
         // 使 bg_drawer_cell 取色与图标底板渐变跟弹窗面板（Activity 侧）一致
         DrawerActions.loadAdapterAsync(
-            ThemeMode.wrap(activity.applicationContext), grid
+            ThemeMode.wrap(activity.applicationContext), content.findViewById(R.id.drawer_grid)
         ) { !activity.isDestroyed && !activity.isFinishing }
     }
 
@@ -160,35 +130,18 @@ object AppDrawer {
         leftId: String? = null,
         onPicked: (String) -> Unit
     ) {
-        val themed: Context = HoloPopup.themedContext(activity)
-        val list = ListView(themed)
-        val popup = HoloPopup.showWithWidth(activity, HoloPopup.titledPanel(themed, title, list), HoloPopup.WIDTH_SMALL)
         // 图标底板渐变烤进缓存位图：应用上下文包主题模式夜位，与 Activity 侧一致
         val appCtx = ThemeMode.wrap(activity.applicationContext)
         SharedExecutor.io().execute {
-            val entries = ids.map { it to Store.label(appCtx, it) }
-            val icons = ids.map { Store.normalizedIcon(appCtx, it) }
-            list.post {
-                if (!activity.isDestroyed && !activity.isFinishing) {
-                    val labelSize = Prefs.of(activity).getInt(SettingsActivity.KEY_TS_MUSIC_TITLE, 24)
-                    list.adapter = object : BaseAdapter() {
-                        override fun getCount(): Int = entries.size
-                        override fun getItem(p: Int): Any = entries[p].first
-                        override fun getItemId(p: Int): Long = p.toLong()
-                        override fun getView(pos: Int, cv: View?, parent: ViewGroup): View {
-                            val v = cv ?: LayoutInflater.from(activity).inflate(R.layout.item_app, parent, false)
-                            v.findViewById<ImageView>(R.id.app_icon).setImageDrawable(icons[pos])
-                            val tv = v.findViewById<TextView>(R.id.app_name)
-                            tv.text = entries[pos].second
-                            tv.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, labelSize.toFloat())
-                            return v
-                        }
-                    }
-                    list.onItemClickListener = AdapterView.OnItemClickListener { _, _, pos, _ ->
-                        popup.dismiss()
-                        onPicked(ids[pos])
-                        if (leftId != null) drawer.dismiss()
-                    }
+            val items = ids.map {
+                AppListPopup.Item(Store.normalizedIcon(appCtx, it), Store.label(appCtx, it), it)
+            }
+            activity.runOnUiThread {
+                if (activity.isDestroyed || activity.isFinishing) return@runOnUiThread
+                val labelSize = Prefs.of(activity).getInt(SettingsActivity.KEY_TS_MUSIC_TITLE, 24)
+                AppListPopup.show(activity, title, items, labelSizePx = labelSize) { picked ->
+                    onPicked(picked.payload)
+                    if (leftId != null) drawer.dismiss()
                 }
             }
         }
@@ -196,5 +149,5 @@ object AppDrawer {
 
     /** 解析当前可启动应用为 `pkg/cls` 列表（按用户优先 + 字典序） */
     private fun resolveAppIds(activity: Activity): List<String> =
-        AppQuery.launcherEntriesSorted(activity).map { "${it.activityInfo.packageName}/${it.activityInfo.name}" }
+        AppQuery.launcherEntriesSorted(activity).map { AppQuery.appId(it) }
 }

@@ -174,9 +174,17 @@ class WidgetHost private constructor(
     fun destroyAll() {
         designer?.detach()
         designer = null
-        for (w in widgets.values) w.destroy()
+        // 先 stop 再 destroy：stop() 负责摘除定时任务/监听（destroy() 默认空实现），
+        // 顺序保证任意 Widget 子类都不会留下自续任务并强引用已销毁的 Activity
+        for (w in widgets.values) {
+            w.stop()
+            w.destroy()
+        }
         widgets.clear()
         container.removeAllViews()
+        // 取消待执行的 VD 拉起任务：其闭包持有 widgets，留在队列里会在延迟窗口内拖住整棵旧视图树
+        mPendingVdRunnable?.let { container.removeCallbacks(it) }
+        mPendingVdRunnable = null
     }
 
     fun onThemeChange() {
@@ -333,6 +341,8 @@ class WidgetHost private constructor(
     fun removeWidget(id: Int): Boolean {
         val widget = widgets.remove(id) ?: return false
         Dbg.i(TAG) { "removeWidget id=$id type=${widget.displayName}" }
+        // 先 stop 再 destroy：widget 已从 widgets 移除，后续 stopAll() 再也摘不到它的任务
+        widget.stop()
         if (widget is VdWidget) widget.removeWithTaskRecovery()
         else widget.destroy()
         container.removeView(widget)

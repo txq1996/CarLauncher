@@ -96,6 +96,20 @@ abstract class WidgetView(
     /** 设计模式切换钩子（子类按需隐藏 SurfaceView 等独立图层，见 VdWidget） */
     protected open fun onDesignModeChanged(design: Boolean) {}
 
+    /**
+     * 重读主题色并批量应用到若干 TextView。
+     *
+     * 日/夜切换后布局 XML 里的静态文字色不会自动更新，子类在 [onThemeChange]
+     * 中按颜色分组调用即可（原 SpeedWidget / LyricsWidget 各自实现的局部 text()）。
+     *
+     * @param colorRes 颜色资源（`R.color.*`）
+     * @param ids      目标 TextView 的 id
+     */
+    protected fun applyTextColors(colorRes: Int, vararg ids: Int) {
+        val color = resources.getColor(colorRes, context.theme)
+        for (id in ids) findViewById<android.widget.TextView>(id)?.setTextColor(color)
+    }
+
     /** 设计器缩放/拖动的允许最小宽（缺省 MIN_SIZE；VD 覆盖为屏幕 20%） */
     open fun minSizeW(): Int = LayoutRepository.MIN_SIZE
     open fun minSizeH(): Int = LayoutRepository.MIN_SIZE

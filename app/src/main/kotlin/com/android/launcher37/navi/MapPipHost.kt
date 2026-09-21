@@ -256,6 +256,21 @@ internal class MapPipHost private constructor(
         Log.i(TAG, "releaseTransient")
         detachSurface()
         mPendingLaunch = null
+        // host 由静态 sHosts 按槽位长期缓存，这里必须把 SurfaceView 从旧视图树上摘掉：
+        // 否则它仍挂在（可能已销毁的）Activity 的窗口上，静态缓存 → SurfaceView →
+        // AttachInfo/ViewRootImpl → Activity 整棵视图树都无法回收。
+        if (mAttached) {
+            mSurfaceView.holder.removeCallback(mSurfaceCallback)
+            (mSurfaceView.parent as? ViewGroup)?.removeView(mSurfaceView)
+            mAttached = false
+        }
+        // 清归属：mOwner 是 VdWidget（→ Activity），不清则旧 Activity 被静态缓存钉住，
+        // 同时会让下次同槽位 attach 的归属校验失效（新 Widget 被当旧 owner 拦截）。
+        mOwner = null
+        mLastSurface = null // 旧 surface 属于旧窗口，不再复用也不可再推送
+        // 暂停态属于刚释放的那个 Widget（设计模式）：不复位则同槽位新 Widget 在运行
+        // 模式下也推不上 surface（pushSurfaceToService 直接 return）→ VD 黑屏。
+        mSurfacePaused = false
     }
 
     /**
@@ -276,6 +291,9 @@ internal class MapPipHost private constructor(
      * 完整释放：解绑 service 并通知 service 退出（让 VD 释放）。
      * 当前代码库无调用点（保留以支持将来"明确退出导航"路径）；调用后从缓存移除，
      * 下次 create 会新建实例。
+     *
+     * 【预留未接线】保留不删除。注意其内部会 `stopService(PipService)`，
+     * 而 :pip 常驻是"导航不中断"的前提，因此不得在设计器删除/布局切换路径调用。
      */
     fun release() {
         Log.i(TAG, "release")

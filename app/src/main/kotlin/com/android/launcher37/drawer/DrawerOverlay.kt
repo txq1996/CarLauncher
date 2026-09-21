@@ -1,11 +1,9 @@
 package com.android.launcher37.drawer
-import com.android.launcher37.SettingsActivity
 import com.android.launcher37.R
 import com.android.launcher37.util.ThemeMode
 import com.android.launcher37.drawer.DrawerStats
 import com.android.launcher37.drawer.DrawerAdapter
 import com.android.launcher37.drawer.AppDrawer
-import com.android.launcher37.util.Prefs
 import com.android.launcher37.data.MemoryCleaner
 import com.android.launcher37.drawer.DrawerActions
 import android.app.Activity
@@ -19,8 +17,6 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
 import android.widget.FrameLayout
-import android.widget.GridView
-import android.widget.TextView
 import android.widget.Toast
 
 /**
@@ -145,43 +141,21 @@ object DrawerOverlay {
     }
 
     private fun bindDrawerContent(ctx: Context, content: View) {
-        val tvTitle = content.findViewById<TextView>(R.id.tv_drawer_title)
-        tvTitle.text = "全部应用"
-        // 同步设置：标题随时间字号，标签/图标用"全部应用外观"设置（应用 tab）
-        val p = Prefs.of(ctx)
-        val titleSize = p.getInt(SettingsActivity.KEY_TS_TIME, 28)
-        val labelSize = p.getInt(SettingsActivity.KEY_DRAWER_LABEL_SIZE, 17)
-        tvTitle.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, titleSize.toFloat())
-        val tvStats = content.findViewById<TextView>(R.id.tv_drawer_stats)
-        tvStats.visibility = View.VISIBLE
-        tvStats.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, (labelSize * 0.9f).toFloat())
-        DrawerStats.start(ctx, tvStats) { sOverlayRoot != null }
-        content.findViewById<View>(R.id.btn_drawer_close).setOnClickListener { dismiss() }
-        val grid = content.findViewById<GridView>(R.id.drawer_grid)
-        grid.onItemClickListener = android.widget.AdapterView.OnItemClickListener { _, view, _, _ ->
-            val tagStr = view.tag as? String ?: return@OnItemClickListener
-            DrawerActions.handleNormal(
-                ctx, tagStr,
-                onDismiss = { dismiss() },
-                onClean = {
-                    // 悬浮窗拿不到 Activity 侧 MediaHelper，仅保留 VD 保护
-                    // （cleanAsync：forceStop 走 SharedExecutor.io，避免主线程阻塞）
-                    val vdPkgs = com.android.launcher37.home.widget.PageHost.instance?.vdBoundedPkgs()
-                    MemoryCleaner.cleanAsync(ctx, null, vdPkgs)
-                },
-                onSplitNew = {
-                    Toast.makeText(ctx, "请长按桌面应用列表条目添加分屏", Toast.LENGTH_SHORT).show()
-                }
-            )
-        }
-        grid.onItemLongClickListener = android.widget.AdapterView.OnItemLongClickListener { _, view, _, _ ->
-            val tagStr = view.tag as? String
-            if (tagStr != null && tagStr.startsWith(DrawerAdapter.SPLIT_PREFIX)) {
-                val id = tagStr.substring(DrawerAdapter.SPLIT_PREFIX.length)
-                DrawerActions.removeSplitAndRefresh(ctx, grid, id)
+        // 与 AppDrawer 弹窗共用同一装配（标题/字号/状态 ticker/格子点击分发）
+        DrawerActions.bindContent(
+            ctx, content,
+            alive = { sOverlayRoot != null },
+            onDismiss = { dismiss() },
+            onClean = {
+                // 悬浮窗拿不到 Activity 侧 MediaHelper，仅保留 VD 保护
+                // （cleanAsync：forceStop 走 SharedExecutor.io，避免主线程阻塞）
+                val vdPkgs = com.android.launcher37.home.widget.PageHost.instance?.vdBoundedPkgs()
+                MemoryCleaner.cleanAsync(ctx, null, vdPkgs)
+            },
+            onSplitNew = {
+                Toast.makeText(ctx, "请长按桌面应用列表条目添加分屏", Toast.LENGTH_SHORT).show()
             }
-            true
-        }
-        DrawerActions.loadAdapterAsync(ctx, grid)
+        )
+        DrawerActions.loadAdapterAsync(ctx, content.findViewById(R.id.drawer_grid))
     }
 }

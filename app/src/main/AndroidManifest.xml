@@ -7,8 +7,9 @@
     <uses-permission android:name="android.permission.MANAGE_ACTIVITY_STACKS" />
     <!-- VirtualDisplay 承载第三方应用需要 trusted 标志（system uid + 该权限） -->
     <uses-permission android:name="android.permission.INTERNAL_SYSTEM_WINDOW" />
-    <!-- 内存清理：结束后台进程（system uid 自动授予） -->
-    <uses-permission android:name="android.permission.KILL_BACKGROUND_PROCESSES" />
+    <!-- 内存清理走反射 forceStopPackageAsUser（FORCE_STOP_PACKAGES 语义，system uid 授予），
+         并不调用 killBackgroundProcesses，故不再声明 KILL_BACKGROUND_PROCESSES -->
+
     <!-- MapPipHost：getRunningTasks 查询（system uid 自动授予） -->
     <uses-permission android:name="android.permission.REAL_GET_TASKS" />
     <!-- Updater：从 GitHub Releases 拉取最新 release JSON（普通应用自动授予） -->
@@ -21,6 +22,11 @@
     <!-- 歌词/歌曲信息持久化到 /sdcard/CarLauncher/（system uid 自动授予） -->
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" />
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" />
+    <!-- 状态栏 Widget 读取蓝牙 / WiFi 名称 / 移动信号强度：实际由 system uid 授予，
+         此处把隐式依赖显式化，读取侧另有 try/catch 兜底（见 StatusBarWidget） -->
+    <uses-permission android:name="android.permission.BLUETOOTH" />
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <uses-permission android:name="android.permission.READ_PHONE_STATE" />
 
     <!-- 包可见性：允许查询可启动应用与标准媒体意图（Android 11+） -->
     <queries>

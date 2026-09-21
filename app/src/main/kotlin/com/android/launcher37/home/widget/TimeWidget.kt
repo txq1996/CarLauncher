@@ -1,5 +1,6 @@
 package com.android.launcher37.home.widget
 import com.android.launcher37.R
+import com.android.launcher37.util.FormatUtils
 
 import android.app.Activity
 import android.util.TypedValue
@@ -31,14 +32,12 @@ class TimeWidget(activity: Activity, spec: WidgetSpec) : WidgetView(activity, sp
         }
     }
 
-    private val fmtHms = SimpleDateFormat("HH:mm:ss", Locale.getDefault())
-    private val fmtDateTime = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault())
+    /** 仅预设 3（"日期+时间两行"）需要；其余预设统一走 [FormatUtils.formatClock] */
     private val fmtDate = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
-    private val fmtHm = SimpleDateFormat("HH:mm", Locale.getDefault())
+    private val fmtHms = SimpleDateFormat("HH:mm:ss", Locale.getDefault())
 
-    /** 自定义格式缓存（pattern 变化时重建） */
+    /** 自定义格式模板（config 读取，空串视为未设置） */
     private var customPattern: String? = null
-    private var customFmt: SimpleDateFormat? = null
 
     override val props: List<WidgetProp> = listOf(
         WidgetProp(CFG_SIZE, "字号", PropType.INT, DEFAULT_SIZE.toString(), min = 10, max = 50),
@@ -81,6 +80,14 @@ class TimeWidget(activity: Activity, spec: WidgetSpec) : WidgetView(activity, sp
         handler.removeCallbacks(ticker)
     }
 
+    /**
+     * 销毁时必须一并摘除自续 ticker：设计器删除 widget（[WidgetHost.removeWidget]）
+     * 与整页销毁（[WidgetHost.destroyAll]）在 widget 从容器移除后都再收不到 stop()，
+     * 否则 ticker 会在主线程 Handler 上永久自续并经 tvTime 强引用已销毁的 Activity。
+     */
+    override fun destroy() {
+        stop()
+    }
     private fun scheduleNext() {
         handler.removeCallbacks(ticker)
         val custom = customPattern()
@@ -98,28 +105,20 @@ class TimeWidget(activity: Activity, spec: WidgetSpec) : WidgetView(activity, sp
     private fun updateTime() {
         val now = Date()
         val custom = customPattern()
-        val text = if (custom != null) {
-            customFormatter(custom).format(now)
-        } else {
-            when (cfgInt(CFG_FORMAT, 1)) {
-                1 -> fmtHms.format(now)
-                2 -> fmtDateTime.format(now)
-                3 -> fmtDate.format(now) + "\n" + fmtHms.format(now)
-                else -> fmtHm.format(now)
-            }
+        val preset = cfgInt(CFG_FORMAT, 1)
+        val text = when {
+            // 自定义模板优先（含秒判断见 scheduleNext）
+            custom != null -> FormatUtils.formatClock(preset, custom)
+            // 预设 3：日期 + 时间两行
+            preset == 3 -> fmtDate.format(now) + "\n" + fmtHms.format(now)
+            // 预设 0=HH:mm / 1=HH:mm:ss / 2=yyyy-MM-dd HH:mm（与状态栏 Widget 共用映射）
+            else -> FormatUtils.formatClock(preset)
         }
         tvTime.text = text
     }
 
     private fun customPattern(): String? = cfg(CFG_CUSTOM, "").takeIf { it.isNotBlank() }
 
-    private fun customFormatter(pattern: String): SimpleDateFormat {
-        if (customPattern != pattern || customFmt == null) {
-            customPattern = pattern
-            customFmt = SimpleDateFormat(pattern, Locale.getDefault())
-        }
-        return customFmt!!
-    }
 
     companion object {
         const val CFG_SIZE = "time_size"

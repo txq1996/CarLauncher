@@ -210,8 +210,21 @@ object Store {
             // 忽略
         }
         if (sent) {
-            MainThread.handler.postDelayed({ resizeDocked(c) }, 2000)
+            scheduleResizeDocked(c)
         }
+    }
+
+    /** 待执行的 resizeDocked 延迟任务（成员化以便重复触发时取消；匿名 lambda 无法撤销） */
+    private var mResizeDocked: Runnable? = null
+
+    private fun scheduleResizeDocked(c: Context) {
+        mResizeDocked?.let { MainThread.handler.removeCallbacks(it) }
+        val r = Runnable {
+            mResizeDocked = null
+            resizeDocked(c)
+        }
+        mResizeDocked = r
+        MainThread.handler.postDelayed(r, 2000)
     }
 
     private fun resizeDocked(c: Context) {
@@ -227,8 +240,11 @@ object Store {
                 Rect(0, 0, w, h * RATIO / 100)
             }
             val atm = Class.forName("android.app.ActivityTaskManager")
-            val service = atm.getMethod("getService").invoke(null)
-            val resize = service!!.javaClass.getMethod(
+            val service = atm.getMethod("getService").invoke(null) ?: run {
+                android.util.Log.w("Store", "resizeDockedStack: ActivityTaskManager.getService() == null")
+                return
+            }
+            val resize = service.javaClass.getMethod(
                 "resizeDockedStack",
                 Rect::class.java, Rect::class.java, Rect::class.java, Rect::class.java, Rect::class.java
             )

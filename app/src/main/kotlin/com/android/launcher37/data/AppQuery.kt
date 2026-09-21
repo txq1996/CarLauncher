@@ -40,7 +40,7 @@ object AppQuery {
             ) {
                 continue
             }
-            val id = ri.activityInfo.packageName + "/" + ri.activityInfo.name
+            val id = appId(ri)
             if (excludeIds != null && id in excludeIds) continue
             out.add(ri)
         }
@@ -64,7 +64,7 @@ object AppQuery {
     fun launcherEntriesSorted(c: Context): List<ResolveInfo> {
         val list: MutableList<ResolveInfo> = launcherEntries(c, null).toMutableList()
         for (ri in list) {
-            Store.label(c, ri.activityInfo.packageName + "/" + ri.activityInfo.name)
+            Store.label(c, appId(ri))
         }
         list.sortWith(Comparator<ResolveInfo> { a, b ->
             val aInfo = a.activityInfo.applicationInfo
@@ -72,13 +72,37 @@ object AppQuery {
             val aUser = (aInfo.flags and ApplicationInfo.FLAG_SYSTEM) == 0
             val bUser = (bInfo.flags and ApplicationInfo.FLAG_SYSTEM) == 0
             if (aUser != bUser) return@Comparator if (aUser) -1 else 1
-            val aId = a.activityInfo.packageName + "/" + a.activityInfo.name
-            val bId = b.activityInfo.packageName + "/" + b.activityInfo.name
+            val aId = appId(a)
+            val bId = appId(b)
             val aLabel: String = Store.label(c, aId)
             val bLabel: String = Store.label(c, bId)
             String.CASE_INSENSITIVE_ORDER.compare(aLabel, bLabel)
         })
         return list
+    }
+
+    /**
+     * “绑定应用”候选：全部可启动应用 `(label, packageName)`，按 label 字典序。
+     *
+     * 绑定按包名（VD 承载 App、音乐应用），故同一包名只保留一条——多入口应用
+     * （车机地图常有多个 Activity）在选择器里只出现一次，避免出现同名重复项。
+     * 单个入口 label 解析失败则跳过；整体失败返回空列表。
+     *
+     * @param c 任意 Context
+     */
+    @JvmStatic
+    fun launcherLabelPkg(c: Context): List<Pair<String, String>> = try {
+        val main = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+        val pm = c.packageManager
+        pm.queryIntentActivities(main, 0)
+            .mapNotNull { ri ->
+                val label = ri.loadLabel(pm)?.toString() ?: return@mapNotNull null
+                label to ri.activityInfo.packageName
+            }
+            .distinctBy { it.second }
+            .sortedBy { it.first }
+    } catch (_: Throwable) {
+        emptyList()
     }
 
     /**

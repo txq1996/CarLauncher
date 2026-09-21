@@ -47,7 +47,8 @@ android {
                 "src/main/res-settings"
             )
         }
-        getByName("test").kotlin.srcDirs("src/test/kotlin")
+        // 工程暂无测试源码（`app/src` 下只有 `main/`，无 `src/test`、`src/androidTest`），
+        // 故不注册 test 源集——注册指向不存在的目录只会产生误导。
     }
 
     signingConfigs {

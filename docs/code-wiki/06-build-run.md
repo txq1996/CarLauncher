@@ -29,11 +29,8 @@ chmod +x ./gradlew
 - **本地默认**：release 不混淆，便于调试。
 - **CI 发布**：使用 `-PminifyRelease=true` 启用 R8 和资源压缩。
 
-单元测试仍可手动执行：
-
-```bash
-./gradlew :app:testDebugUnitTest
-```
+> 工程暂无测试源码（`app/src` 下只有 `main/`，不存在 `src/test`、`src/androidTest`），
+> 因此没有可执行的单元测试任务；改动后以 `assembleRelease` 编译通过 + 真机回归为准。
 
 > ⚠️ **开发注意**：需要 `keys/keystore.jks` 才能使用项目配置的 platform key 构建 release/debug；该文件应从受控渠道获取。
 

@@ -1,5 +1,6 @@
 package com.android.launcher37.drawer
 import com.android.launcher37.R
+import com.android.launcher37.data.AppQuery
 import com.android.launcher37.drawer.DrawerOverlay
 import com.android.launcher37.data.SplitRepository
 import com.android.launcher37.drawer.AppDrawer
@@ -58,7 +59,7 @@ internal class DrawerAdapter(
             tags.add("$SPLIT_PREFIX${pair.id}")
         }
         for (ri in apps) {
-            val id = "${ri.activityInfo.packageName}/${ri.activityInfo.name}"
+            val id = AppQuery.appId(ri)
             labels.add(Store.label(context, id)); icons.add(Store.normalizedIcon(context, id)); tags.add(id)
         }
         applyUserHidden()

@@ -182,6 +182,12 @@ class PipService : Service() {
         var currentPkg: String? = null
         var pendingLaunch: String? = null
 
+        /**
+         * 焦点归还任务：成员化（原为匿名 lambda）以便槽位释放时能 `removeCallbacks`。
+         * 匿名对象没有引用可撤销，槽位已摘除后仍会执行并抢走主屏焦点。
+         */
+        val focusBackRunnable = Runnable { focusBackToDefaultDisplay() }
+
         val launchRunnable = Runnable {
             val pkg = synchronized(this) { val p = pendingLaunch; pendingLaunch = null; p }
                 ?: return@Runnable
@@ -191,8 +197,9 @@ class PipService : Service() {
             // VD 应用窗口就位后会抢走输入焦点（A10+ per-display focus），
             // 主屏桌面随之收不到触摸：分三档延迟把焦点归还主屏，
             // 覆盖应用冷/热启动的时序差异（A9 探测为空自动跳过）
+            mHandler.removeCallbacks(focusBackRunnable) // 重复拉起不叠加旧档位
             for (delay in longArrayOf(600, 2500, 5000)) {
-                mHandler.postDelayed({ focusBackToDefaultDisplay() }, delay)
+                mHandler.postDelayed(focusBackRunnable, delay)
             }
         }
 
@@ -280,6 +287,7 @@ class PipService : Service() {
             Log.i(TAG, "detachSurface slot=$slotId")
             val s = slot(slotId)
             mHandler.removeCallbacks(s.launchRunnable)
+            mHandler.removeCallbacks(s.focusBackRunnable) // 槽位已摘：取消未执行的焦点归还
             synchronized(s) {
                 val surf = s.surface
                 if (surf != null) {
@@ -569,6 +577,7 @@ class PipService : Service() {
     }
 
     private fun releaseDisplay(s: Slot) {
+        mHandler.removeCallbacks(s.focusBackRunnable) // 槽位销毁：取消未执行的焦点归还
         synchronized(s) {
             s.inputForwarder = null
             s.forwardEvent = null

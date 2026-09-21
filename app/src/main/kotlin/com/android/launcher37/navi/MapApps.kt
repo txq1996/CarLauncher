@@ -155,6 +155,27 @@ object MapApps {
 
     // ── 百度：绑定 exported AIDL 服务 LBSApiService，transact(1) 发 JSON 命令 ─────
 
+    /** 当前百度 LBS 连接与绑定用上下文：成员引用才能解绑（匿名对象没有引用可传） */
+    private var mBaiduConn: ServiceConnection? = null
+    private var mBaiduCtx: Context? = null
+
+    /**
+     * 释放上一次未完成的百度连接。
+     * 服务解析不到或长期不回连时，`BIND_AUTO_CREATE` 的连接会一直悬挂，
+     * 只能由下一次调用兜底解绑。
+     */
+    private fun releaseBaiduConn() {
+        val conn = mBaiduConn ?: return
+        val ctx = mBaiduCtx
+        mBaiduConn = null
+        mBaiduCtx = null
+        if (ctx != null) {
+            try { ctx.unbindService(conn) } catch (e: Exception) {
+                // 静默
+            }
+        }
+    }
+
     private fun sendBaidu(c: Context, function: String, data: String) {
         val json = try {
             JSONObject()
@@ -175,7 +196,10 @@ object MapApps {
                     )
                 )
                 .setPackage("com.baidu.naviauto")
-            c.bindService(intent, object : ServiceConnection {
+            // 先清上一次未完成的连接；用 applicationContext 绑定，避免把 Activity 存进长生命周期字段
+            releaseBaiduConn()
+            val appCtx = c.applicationContext
+            val conn = object : ServiceConnection {
                 override fun onServiceConnected(name: ComponentName?, service: IBinder) {
                     val dataParcel = Parcel.obtain()
                     val reply = Parcel.obtain()
@@ -190,8 +214,9 @@ object MapApps {
                         dataParcel.recycle()
                         reply.recycle()
                     }
+                    if (mBaiduConn === this) { mBaiduConn = null; mBaiduCtx = null }
                     try {
-                        c.unbindService(this)
+                        appCtx.unbindService(this)
                     } catch (e: Exception) {
                         // 静默
                     }
@@ -199,11 +224,15 @@ object MapApps {
 
                 override fun onServiceDisconnected(name: ComponentName?) {
                     // 服务端死亡也解绑：BIND_AUTO_CREATE 下不 unbind 会一直挂着连接
-                    try { c.unbindService(this) } catch (e: Exception) {
+                    if (mBaiduConn === this) { mBaiduConn = null; mBaiduCtx = null }
+                    try { appCtx.unbindService(this) } catch (e: Exception) {
                         // 静默
                     }
                 }
-            }, Context.BIND_AUTO_CREATE)
+            }
+            mBaiduConn = conn
+            mBaiduCtx = appCtx
+            appCtx.bindService(intent, conn, Context.BIND_AUTO_CREATE)
         } catch (e: Exception) {
             // 静默
         }

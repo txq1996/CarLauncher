@@ -62,6 +62,12 @@ class SpeedClient(
     @Volatile private var mStopped = true
     private var mRebindDelayMs: Long = REBIND_DELAY_MIN_MS
 
+    /**
+     * 已连接的主模块。`stop()` 需凭它按 code 反注册（AIDL 已提供 `unregister`，
+     * 方法顺序不可改动，只在调用侧补调），否则远端订阅表随 stop/start 循环持续累积。
+     */
+    @Volatile private var mModule: IRemoteModule? = null
+
     private val mCallback = object : IModuleCallback.Stub() {
         override fun update(updateCode: Int, ints: IntArray?, flts: FloatArray?, strs: Array<out String>?) {
             if (ints == null || ints.isEmpty()) return
@@ -91,7 +97,24 @@ class SpeedClient(
         Dbg.i(TAG) { "stop" }
         mStopped = true
         mMain.removeCallbacks(mRebind)
+        unregisterAll()
         unbind()
+    }
+
+    /**
+     * 反注册已订阅的 code（AIDL 已提供 `unregister`，方法顺序不可改动，仅调用侧补调）。
+     * 只 register 不 unregister 会让 `com.syu.ms` 侧订阅表随 Activity stop/start
+     * 循环持续累积失效回调（远端向已死的 binder 派发时产生无谓开销）。
+     */
+    private fun unregisterAll() {
+        val module = mModule ?: return
+        try {
+            module.unregister(mCallback, CODE_GPS_SPEED)
+            module.unregister(mCallback, CODE_ACC_ON)
+            Dbg.d(TAG) { "unregistered" }
+        } catch (e: RemoteException) {
+            Dbg.i(TAG) { "unregister failed: ${e.message}" }
+        }
     }
 
     private fun bind() {
@@ -115,6 +138,7 @@ class SpeedClient(
             // 静默
         }
         mBound = false
+        mModule = null // 已解绑：旧 module 只可能是失效 binder，不再持有
         Dbg.d(TAG) { "unbound" }
     }
 
@@ -131,6 +155,14 @@ class SpeedClient(
         try {
             val toolkit = IRemoteToolkit.Stub.asInterface(service)
             val module = toolkit.getRemoteModule(MODULE_MAIN)
+            mModule = module // 先登记：stop() 凭它反注册
+            if (mStopped) {
+                // 竞态：stop() 的 unbind 与本次连接回调交错。此时已不需要数据，
+                // 必须撤销刚建立的订阅再解绑，否则订阅会一直留在远端。
+                unregisterAll()
+                unbind()
+                return
+            }
             module.register(mCallback, CODE_GPS_SPEED, 1)
             module.register(mCallback, CODE_ACC_ON, 1)
             // 连接成功复位退避：运行中 ms 重启断连后仍能秒级重试恢复
@@ -143,6 +175,7 @@ class SpeedClient(
 
     override fun onServiceDisconnected(name: ComponentName?) {
         Dbg.i(TAG) { "onServiceDisconnected (ms died?)" }
+        mModule = null
         mBound = false
         scheduleRebind()
     }

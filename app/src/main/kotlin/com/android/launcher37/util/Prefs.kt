@@ -1,5 +1,4 @@
 package com.android.launcher37.util
-import com.android.launcher37.SettingsActivity
 import android.content.Context
 import android.content.SharedPreferences
 

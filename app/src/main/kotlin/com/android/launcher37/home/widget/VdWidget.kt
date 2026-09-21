@@ -1,9 +1,9 @@
 package com.android.launcher37.home.widget
 import com.android.launcher37.R
+import com.android.launcher37.data.AppQuery
 
 import android.app.Activity
 import android.content.Context
-import android.content.Intent
 import android.view.View
 import android.view.ViewGroup
 import android.widget.TextView
@@ -137,16 +137,8 @@ class VdWidget(activity: Activity, spec: WidgetSpec) : WidgetView(activity, spec
         null
     }
 
-    private fun launcherChoices(): List<Pair<String, String>> = try {
-        activity.packageManager.queryIntentActivities(
-            Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0
-        ).mapNotNull { ri ->
-            val label = ri.loadLabel(activity.packageManager)?.toString() ?: return@mapNotNull null
-            label to ri.activityInfo.packageName
-        }.distinctBy { it.second }.sortedBy { it.first }
-    } catch (_: Throwable) {
-        emptyList()
-    }
+    /** 绑定候选（全部可启动应用，按包名去重 + label 字典序）：统一走 [AppQuery.launcherLabelPkg] */
+    private fun launcherChoices(): List<Pair<String, String>> = AppQuery.launcherLabelPkg(activity)
 
     companion object {
         private const val TAG = "VdWidget"

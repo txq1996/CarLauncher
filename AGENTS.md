@@ -38,7 +38,7 @@ app/src/main/
 │   ├── music/                      MediaHelper、MusicLauncher
 │   ├── data/                       Store、MemoryCleaner、UpdateChecker、AppQuery…
 │   ├── drawer/                     AppDrawer、DrawerActions、DrawerOverlay…
-│   └── util/                       MainThread、SharedExecutor、Prefs、IconNormalizer…
+│   └── util/                       MainThread、SharedExecutor、Prefs、Ui、AppListPopup、CompactDialog…
 ├── res / res-home / res-widget / res-drawer / res-settings   资源分层
 └── AndroidManifest.xml
 ```
@@ -86,16 +86,17 @@ app/src/main/
 | 应用内更新 | `data/UpdateChecker.kt` + `home/UpdateDelegate.kt` |
 | 抽屉 / 排序 / 隐藏 | `drawer/*` + `data/Store.kt` |
 | 设置页 | `SettingsActivity.kt`（`res-settings/layout`） |
+| 公共 UI 小工具 | `util/Ui.kt`（toast / dp / 回桌面 / 重启桌面）；`util/AppListPopup.kt`（图标+文案选择弹窗）；`util/CompactDialog.kt`（紧凑对话框规格） |
 
 ## 6. 构建 / 测试 / 运行
 
 ```bash
 ./gradlew assembleRelease                 # 本地构建（默认不 R8，便于调试）
 ./gradlew assembleRelease -PminifyRelease=true   # CI 用，完整 R8
-./gradlew :app:testDebugUnitTest
 adb install -r app/build/outputs/apk/release/app-release.apk
 ```
 
+- 工程暂无测试源码（`app/src` 下仅 `main/`），无可执行的单元测试任务；改动以 `assembleRelease` 编译通过为准。
 - `versionCode` = 构建 epoch 秒（单调）；`versionName` = YYYYMMDD（北京时间）。
 - 需 `keys/keystore.jks`（platform key，alias/password `android/android`）签名。
 

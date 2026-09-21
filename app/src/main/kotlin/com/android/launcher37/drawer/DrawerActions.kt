@@ -1,6 +1,7 @@
 package com.android.launcher37.drawer
 import com.android.launcher37.SettingsActivity
-import com.android.launcher37.LauncherActivity
+import com.android.launcher37.R
+import com.android.launcher37.util.Ui
 import com.android.launcher37.navi.MapActions
 import com.android.launcher37.drawer.DrawerOverlay
 import com.android.launcher37.drawer.DrawerAdapter
@@ -12,7 +13,10 @@ import com.android.launcher37.util.SharedExecutor
 import com.android.launcher37.data.AppQuery
 import android.content.Context
 import android.content.Intent
+import android.view.View
+import android.widget.AdapterView
 import android.widget.GridView
+import android.widget.TextView
 import android.widget.Toast
 import com.android.launcher37.home.widget.LayoutRepository
 import com.android.launcher37.home.widget.PageHost
@@ -56,21 +60,10 @@ internal object DrawerActions {
             tagStr == DrawerAdapter.TAG_SPLIT_NEW -> onSplitNew()
             tagStr == DrawerAdapter.TAG_GOHOME -> {
                 // 返回 launcher37 桌面：launcher 是 HOME，发 HOME intent 即回桌面
-                onDismiss()
-                try {
-                    c.startActivity(Intent(Intent.ACTION_MAIN)
-                        .addCategory(Intent.CATEGORY_HOME)
-                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                } catch (_: Exception) {}
+                onDismiss(); Ui.goHome(c)
             }
             tagStr == DrawerAdapter.TAG_RESTART -> {
-                // 重启桌面：与 SettingsActivity.restartLauncher 一致（CLEAR_TASK 重建 LauncherActivity）
-                onDismiss()
-                try {
-                    c.startActivity(Intent(c, LauncherActivity::class.java)
-                        .addCategory(Intent.CATEGORY_HOME)
-                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
-                } catch (_: Exception) {}
+                onDismiss(); Ui.restartLauncher(c) // 与设置页"重启桌面"同一实现
             }
             tagStr.startsWith(DrawerAdapter.SPLIT_PREFIX) -> {
                 val id = tagStr.substring(DrawerAdapter.SPLIT_PREFIX.length)
@@ -89,11 +82,7 @@ internal object DrawerActions {
                     Toast.makeText(c, "已切换布局「$name」", Toast.LENGTH_SHORT).show()
                 } else {
                     LayoutRepository.setActive(c, name)
-                    try {
-                        c.startActivity(Intent(c, LauncherActivity::class.java)
-                            .addCategory(Intent.CATEGORY_HOME)
-                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
-                    } catch (_: Exception) {}
+                    Ui.restartLauncher(c)
                     Toast.makeText(c, "将切换布局「$name」", Toast.LENGTH_SHORT).show()
                 }
             }
@@ -108,6 +97,59 @@ internal object DrawerActions {
         SplitRepository.remove(c, id)
         Toast.makeText(c, "已删除分屏项", Toast.LENGTH_SHORT).show()
         loadAdapterAsync(c, grid)
+    }
+
+    // ── 内容装配（AppDrawer 弹窗与 DrawerOverlay 悬浮窗共用） ──────────────
+
+    /** 抽屉标题字号（px）：随“时间”字号设置（KEY_TS_TIME，默认 28） */
+    fun drawerTitleSizePx(c: Context): Int = try {
+        Prefs.of(c).getInt(SettingsActivity.KEY_TS_TIME, 28)
+    } catch (_: Exception) { 28 }
+
+    /** 抽屉标签（右侧系统状态栏）字号（px）：KEY_DRAWER_LABEL_SIZE，默认 17 */
+    fun drawerLabelSizePx(c: Context): Int = try {
+        Prefs.of(c).getInt(SettingsActivity.KEY_DRAWER_LABEL_SIZE, 17)
+    } catch (_: Exception) { 17 }
+
+    /**
+     * 装配“全部应用”抽屉内容：标题文案与字号、右侧系统状态栏、关闭按钮、格子点击/长按分发。
+     *
+     * 两处差异由参数保留：[alive] 决定状态 ticker 何时自停（弹窗看 `isShowing` + Activity
+     * 存活，悬浮窗看覆盖层根视图是否存在）；[onClean] / [onSplitNew] 语义本就不同
+     * （Activity 版可探测播放中应用，悬浮窗版仅 VD 保护 / 提示长按添加分屏）。
+     */
+    fun bindContent(
+        c: Context,
+        content: View,
+        alive: () -> Boolean,
+        onDismiss: () -> Unit,
+        onClean: () -> Unit,
+        onSplitNew: () -> Unit
+    ) {
+        content.findViewById<TextView>(R.id.tv_drawer_title).apply {
+            text = "全部应用"
+            setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, drawerTitleSizePx(c).toFloat())
+        }
+        val tvStats = content.findViewById<TextView>(R.id.tv_drawer_stats)
+        tvStats.visibility = View.VISIBLE
+        tvStats.setTextSize(
+            android.util.TypedValue.COMPLEX_UNIT_PX, (drawerLabelSizePx(c) * 0.9f).toFloat()
+        )
+        DrawerStats.start(c, tvStats, alive)
+        content.findViewById<View>(R.id.btn_drawer_close).setOnClickListener { onDismiss() }
+        val grid = content.findViewById<GridView>(R.id.drawer_grid)
+        grid.onItemClickListener = AdapterView.OnItemClickListener { _, view, _, _ ->
+            val tagStr = view.tag as? String ?: return@OnItemClickListener
+            handleNormal(c, tagStr, onDismiss = onDismiss, onClean = onClean, onSplitNew = onSplitNew)
+        }
+        grid.onItemLongClickListener = AdapterView.OnItemLongClickListener { _, view, _, _ ->
+            val tagStr = view.tag as? String
+            if (tagStr != null && tagStr.startsWith(DrawerAdapter.SPLIT_PREFIX)) {
+                val id = tagStr.substring(DrawerAdapter.SPLIT_PREFIX.length)
+                removeSplitAndRefresh(c, grid, id)
+            }
+            true
+        }
     }
 
     // ── 抽屉窗口尺寸（AppDrawer 弹窗与 DrawerOverlay 悬浮窗共用） ──────────

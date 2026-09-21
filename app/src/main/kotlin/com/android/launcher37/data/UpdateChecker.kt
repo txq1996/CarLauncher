@@ -3,6 +3,7 @@ import com.android.launcher37.data.UpdateVersion
 import com.android.launcher37.util.MainThread
 import com.android.launcher37.util.Prefs
 import com.android.launcher37.util.SharedExecutor
+import com.android.launcher37.util.Ui
 import android.app.Activity
 import android.app.Application
 import android.app.PendingIntent
@@ -154,8 +155,7 @@ class UpdateChecker(
     fun checkOnLaunch() {
         if (mDownloading.get()) return
         val now = System.currentTimeMillis()
-        val last = mApp.getSharedPreferences(Prefs.FILE, Context.MODE_PRIVATE)
-            .getLong(PREF_LAST_AUTO_CHECK, 0L)
+        val last = Prefs.of(mApp).getLong(PREF_LAST_AUTO_CHECK, 0L)
         if (last > 0 && now - last < AUTO_CHECK_INTERVAL_MS) {
             // 24h 内已检查过；静默跳过，不打扰用户
             return
@@ -571,13 +571,10 @@ class UpdateChecker(
 
     /** 记录本次自动检查的 epoch 毫秒（用于 24h 节流） */
     private fun writeLastAutoCheck() {
-        mApp.getSharedPreferences(Prefs.FILE, Context.MODE_PRIVATE)
+        Prefs.of(mApp)
             .edit()
             .putLong(PREF_LAST_AUTO_CHECK, System.currentTimeMillis())
             .apply()
     }
-    private fun toast(s: String) {
-        val ctx = mActivity ?: mApp
-        Toast.makeText(ctx, s, Toast.LENGTH_SHORT).show()
-    }
+    private fun toast(s: String) = Ui.toast(mActivity ?: mApp, s)
 }

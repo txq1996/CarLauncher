@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Holo 瀵硅瘽妗嗛鏍奸潰鏉匡細鏃ュ鑷€傚簲搴?+ 缁嗘弿杈?-->
+<!-- 面板底色：HoloPopup 弹窗与全部应用抽屉卡片共用
+     （日/夜自适应底色 + 2px 细描边 + 5px 圆角；合并自原 bg_drawer_dialog） -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
     <solid android:color="@color/surface_highlight" />
     <stroke android:width="2px" android:color="@color/divider" />
+    <corners android:radius="5px" />
+
 </shape>

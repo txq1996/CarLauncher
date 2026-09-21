@@ -31,6 +31,14 @@ import java.util.concurrent.CopyOnWriteArrayList
  * 与 NaviTextClient 关系：同一广播 action 由各自 receiver 独立 registerReceiver，
  * Android 框架会向所有 receiver 派发同一 intent，因此可共存互不干扰。
  * 本类额外提供 TMC/车道线/区间测速/巡航多灯 JSON，以及车速（CUR_SPEED）和红绿灯全字段。
+ *
+ * ## 【预留未接线】保留不删除
+ * 以下能力已解析/缓存但当前无 UI 消费，属有意预留的扩展点，**不得按“死代码”清理**：
+ * - [NaviInfo] 中标注【未用】的字段（段/全程距离文本、路名、限速、终点名、服务区系列、progressPercent 等）
+ * - [IntervalSpeed] 与 `12110` 区间测速解析（`handleInterval`）
+ * - 只写不读的缓存：[lastCruiseTrafficLights] / [lastTmcJson] / [lastLaneJson] /
+ *   [lastIntervalSpeed] / [dayNightState] / [isNightMode] / [isAmapForeground] / [crossMapActive]
+ * - TMC/车道线解析（`handleTmc` / `handleLane`）与未被下游覆写的 [Listener] 回调
  */
 object AmapNaviListener {
 
@@ -157,16 +165,21 @@ object AmapNaviListener {
         fun onNaviInfo(info: NaviInfo) {}
         fun onCruiseInfo(info: CruiseInfo) {}
         fun onTrafficLight(info: TrafficLightInfo) {}
-        /** [lightsDataJson] = 巡航多灯的原始 JSON 字符串（可能为 null） */
+        /** 【预留未接线】[lightsDataJson] = 巡航多灯的原始 JSON 字符串（可能为 null），当前无下游覆写 */
         fun onCruiseTrafficLights(lightsDataJson: String?) {}
+        /** 【预留未接线】TMC 路况 JSON，当前无下游覆写 */
         fun onTmcData(tmcJson: String?) {}
+        /** 【预留未接线】车道线 JSON，当前无下游覆写 */
         fun onLaneLines(driveWayJson: String?) {}
+        /** 【预留未接线】区间测速，当前无下游覆写 */
         fun onIntervalSpeed(info: IntervalSpeed) {}
-        /** [isNight] 在 STATE_DAY/STATE_NIGHT 时为非 null，其它状态不回调 */
+        /** 【预留未接线】[isNight] 在 STATE_DAY/STATE_NIGHT 时为非 null，其它状态不回调 */
         fun onDayNightChanged(isNight: Boolean) {}
+        /** 【预留未接线】高德前后台切换，当前无下游覆写 */
         fun onAmapForegroundChanged(isForeground: Boolean) {}
         fun onNavigationEnded() {}
         fun onCruiseEnded() {}
+        /** 【预留未接线】路口放大图状态，当前无下游覆写 */
         fun onCrossMapStatus(active: Boolean) {}
         /** 简化回调：单个红绿灯过期 / 退出 / 无效数据时触发。 */
         fun onTrafficLightHidden() {}
@@ -293,6 +306,7 @@ object AmapNaviListener {
         }
     }
 
+    /** 【预留未接线】`12110` 区间测速：解析并缓存到 [lastIntervalSpeed]，当前无下游消费。 */
     private fun handleInterval(extras: Bundle) {
         val startDist = asInt(extras.get("START_DISTANCE"), -1)
         val startDistText = extras.getString("START_DISTANCE_TEXT")
@@ -336,11 +350,13 @@ object AmapNaviListener {
         }
     }
 
+    /** 【预留未接线】TMC 路况：缓存 [lastTmcJson] 并回调 [Listener.onTmcData]，当前无下游消费。 */
     private fun handleTmc(extras: Bundle) {
         val tmc = extras.getString("EXTRA_TMC_SEGMENT")
         if (tmc != null) { lastTmcJson = tmc; postNotify { it.onTmcData(tmc) } }
     }
 
+    /** 【预留未接线】车道线：缓存 [lastLaneJson] 并回调 [Listener.onLaneLines]，当前无下游消费。 */
     private fun handleLane(extras: Bundle) {
         val lane = extras.getString("EXTRA_DRIVE_WAY")
         if (lane != null) { lastLaneJson = lane; postNotify { it.onLaneLines(lane) } }
@@ -368,7 +384,9 @@ object AmapNaviListener {
     }
 
     private fun parseNaviInfo(extras: Bundle, icon: Int): NaviInfo {
-        val routeAllDis = asInt(extras.get("ROUTE_ALL_DIS"), 1)
+        // 缺省 0（而非 1）：字段缺失时走 else 分支得到 progress=0，
+        // 否则 1 - 0/1 = 1 → progressPercent 恒为 100（错误值）
+        val routeAllDis = asInt(extras.get("ROUTE_ALL_DIS"), 0)
         val routeRemainDisMeters = asInt(extras.get("ROUTE_REMAIN_DIS"), 0)
         val progress = if (routeAllDis > 0) {
             ((1.0f - routeRemainDisMeters.toFloat() / routeAllDis) * 100).toInt()

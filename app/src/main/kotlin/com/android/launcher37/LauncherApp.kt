@@ -3,6 +3,7 @@ import com.android.launcher37.navi.AmapNaviListener
 import com.android.launcher37.navi.NaviSource
 import com.android.launcher37.navi.SpeedSource
 import com.android.launcher37.music.MediaHub
+import com.android.launcher37.home.widget.LayoutRepository
 
 import android.app.Application
 
@@ -24,5 +25,8 @@ class LauncherApp : Application() {
         SpeedSource.attach(this)
         NaviSource.attach(this)
         MediaHub.attach(this)
+        // 布局仓库预热：把 layouts.json 的读取提前到后台线程，主线程首帧
+        // （PageHost.install → activeName/loadActive）直接命中内存快照，不做磁盘 IO
+        LayoutRepository.prewarm(this)
     }
 }

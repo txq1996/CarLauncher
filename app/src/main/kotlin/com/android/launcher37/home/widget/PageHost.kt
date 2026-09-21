@@ -1,6 +1,7 @@
 package com.android.launcher37.home.widget
 import com.android.launcher37.R
 import com.android.launcher37.drawer.DrawerOverlay
+import com.android.launcher37.util.Ui
 import com.android.launcher37.data.Store
 
 import android.app.Activity
@@ -68,7 +69,7 @@ class PageHost(
 
     private fun findViewById(id: Int): View? = activity.findViewById(id)
 
-    private fun toast(msg: String) = Toast.makeText(activity, msg, Toast.LENGTH_SHORT).show()
+    private fun toast(msg: String) = Ui.toast(activity, msg)
 
     // ── 装配 ─────────────────────────────────────────
 

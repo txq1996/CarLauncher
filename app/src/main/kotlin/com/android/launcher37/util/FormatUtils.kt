@@ -1,15 +1,20 @@
 package com.android.launcher37.util
+
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
 /**
- * 通用字符串/距离/时长格式化工具。
+ * 通用字符串/距离/时长/时钟格式化工具。
  *
  * 全部方法为 `static`（Kotlin `object`），禁止实例化。距离/时长的空值约定：
  * `0` 或负数统一返回空串（除 [formatMs] 始终返回 `"00:00"` 外），
  * 与 UI 控件无文本时一致，避免显示 `"0m"` / `"0分"`。
  *
  * 设计原则：
- * - 无副作用：纯函数，不持有状态、不做 IO
- * - Locale 无关：使用 `String.format` 的默认 Locale（与现有 UI 行为保持一致；
- *   如需本地化小数点须显式指定 `Locale.US`）
+ * - 无副作用：纯函数，不持有业务状态、不做 IO（仅 [formatClock] 缓存格式化器）
+ * - Locale 无关：数字一律用 [Locale.US] 格式化，避免小数点随区域变成逗号
+ *   （如 `"12,5km"`）——里程/时长是仪表读数，不做本地化
  * - 不抛异常：所有非法输入收敛为空串或 `"00:00"`
  */
 object FormatUtils {
@@ -31,7 +36,7 @@ object FormatUtils {
     @JvmStatic
     fun formatDistance(meter: Int): String {
         if (meter <= 0) return ""
-        if (meter > DISTANCE_M_THRESHOLD) return String.format("%.1fkm", meter / 1000f)
+        if (meter > DISTANCE_M_THRESHOLD) return String.format(Locale.US, "%.1fkm", meter / 1000f)
         return "${meter}m"
     }
 
@@ -45,7 +50,7 @@ object FormatUtils {
     @JvmStatic
     fun formatRemainDistance(meter: Int): String {
         if (meter <= 0) return ""
-        return String.format("%.1fkm", meter / 1000f)
+        return String.format(Locale.US, "%.1fkm", meter / 1000f)
     }
 
     /**
@@ -64,7 +69,7 @@ object FormatUtils {
         if (seconds <= 0) return ""
         val hour = seconds / 3600
         val min = seconds / 60 % 60
-        return if (hour > 0) "$hour:" + String.format("%02d", min) else "${min}分"
+        return if (hour > 0) "$hour:" + String.format(Locale.US, "%02d", min) else "${min}分"
     }
 
     /**
@@ -80,6 +85,40 @@ object FormatUtils {
     fun formatMs(ms: Long): String {
         if (ms <= 0) return "00:00"
         val s = ms / 1000
-        return String.format("%02d:%02d", s / 60, s % 60)
+        return String.format(Locale.US, "%02d:%02d", s / 60, s % 60)
     }
+
+    // ── 时钟（时间 Widget / 状态栏 Widget 共用预设映射） ─────────────
+
+    /** 预设模板：0=HH:mm / 1=HH:mm:ss / 2=yyyy-MM-dd HH:mm（与两处 Widget 选项一致） */
+    private val CLOCK_PATTERNS = arrayOf("HH:mm", "HH:mm:ss", "yyyy-MM-dd HH:mm")
+
+    /** 格式化器缓存：按 pattern 复用，避免每秒新建（SimpleDateFormat 非线程安全） */
+    private val sClockFmt = HashMap<String, SimpleDateFormat>()
+
+    /**
+     * 时钟文本格式化。
+     *
+     * @param preset 预设下标（见 [CLOCK_PATTERNS]），越界回落 `HH:mm`
+     * @param customPattern 自定义 `SimpleDateFormat` 模板；非空白时优先于 [preset]
+     * @return 格式化文本；模板非法返回 `"00:00"`
+     *
+     * **仅主线程调用**：内部缓存的 `SimpleDateFormat` 实例非线程安全
+     * （调用方为 TimeWidget / StatusBarWidget，均在主线程刷新）。
+     */
+    @JvmStatic
+    fun formatClock(preset: Int, customPattern: String? = null): String {
+        val pattern = customPattern?.takeIf { it.isNotBlank() }
+            ?: CLOCK_PATTERNS.getOrElse(preset) { CLOCK_PATTERNS[0] }
+        return try {
+            formatter(pattern).format(Date())
+        } catch (_: Exception) {
+            "00:00"
+        }
+    }
+
+    private fun formatter(pattern: String): SimpleDateFormat =
+        synchronized(sClockFmt) {
+            sClockFmt.getOrPut(pattern) { SimpleDateFormat(pattern, Locale.getDefault()) }
+        }
 }

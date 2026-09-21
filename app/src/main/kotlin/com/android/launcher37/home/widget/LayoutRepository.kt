@@ -3,6 +3,7 @@ package com.android.launcher37.home.widget
 import android.content.Context
 import android.util.Log
 import com.android.launcher37.util.Dbg
+import com.android.launcher37.util.SharedExecutor
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -18,6 +19,10 @@ import kotlin.math.roundToInt
  *                "widgets":[ {"id":1,"type":"time","x":..,"y":..,"w":..,"h":..,"visible":true,"config":{...}} ]} ] }
  *
  * 内置模板（[BUILTIN_NAME]）为代码常量，不入库 → 天然只读、不可覆盖/删除。
+ *
+ * 读写都在主线程之外：读取走进程内内存快照（[prewarm] 预热，见文件末尾
+ * “内存快照 + IO 下沉”），写入为内存即时生效 + 后台落盘。因此 [save]/[delete]
+ * 返回 `true` 只表示“已受理”，落盘在 IO 线程异步完成。
  *
  * 加载时若保存屏幕尺寸与当前不一致，按比例缩放全部坐标尺寸（保持相对布局），
  * 并 clamp 到最小 40×40、屏幕边界内。
@@ -216,7 +221,47 @@ object LayoutRepository {
 
     private data class Repo(val version: Int, val active: String, val layouts: List<NamedLayout>)
 
-    private fun loadRepo(context: Context): Repo = try {
+    // ── 内存快照 + IO 下沉 ────────────────────────────
+    //
+    // 布局 JSON 原先在主线程同步读写（LauncherActivity 首帧 activeName()、PageHost
+    // 切换布局/保存、设置页布局管理），车机 eMMC 上会拖慢首帧与切页。
+    // 现在读路径走进程内快照（[prewarm] 预热，未命中才同步读一次盘并回填），
+    // 写路径为“内存即时生效 + 后台原子落盘”。[Repo] 及其内层模型均为不可变对象，
+    // 快照可被多线程安全只读。
+
+    /** 进程内仓库快照；null = 尚未加载 */
+    @Volatile private var mRepo: Repo? = null
+    private val mRepoLock = Any()
+    private val mFlushLock = Any()
+
+    /**
+     * 预热内存快照（`LauncherApp.onCreate` 调用）。只调度后台 IO，不阻塞调用方；
+     * 预热未完成时 [loadRepo] 仍会同步读盘兜底，故不影响正确性。
+     */
+    fun prewarm(context: Context) {
+        val app = context.applicationContext
+        SharedExecutor.io().execute { cacheFromDisk(app) }
+    }
+
+    private fun cacheFromDisk(context: Context) {
+        val loaded = readRepoFromDisk(context)
+        // 仅当仍无快照时回填：期间写路径可能已写入更新的数据，不能被旧盘内容覆盖
+        synchronized(mRepoLock) { if (mRepo == null) mRepo = loaded }
+    }
+
+    /** 取仓库快照：命中则调用线程零 IO（常态路径），未命中同步读一次盘并回填 */
+    private fun loadRepo(context: Context): Repo {
+        mRepo?.let { return it }
+        val loaded = readRepoFromDisk(context)
+        synchronized(mRepoLock) {
+            val cached = mRepo
+            if (cached != null) return cached // 双检：并发预热已完成
+            mRepo = loaded
+        }
+        return loaded
+    }
+
+    private fun readRepoFromDisk(context: Context): Repo = try {
         val f = file(context)
         if (f.isFile && f.length() > 0L) {
             val o = JSONObject(f.readText())
@@ -236,22 +281,41 @@ object LayoutRepository {
         Repo(1, "", emptyList())
     }
 
-    private fun writeRepo(context: Context, repo: Repo): Boolean = try {
-        val o = JSONObject().apply {
-            put("version", repo.version)
-            put("active", repo.active)
-            put("layouts", JSONArray().apply {
-                for (l in repo.layouts) put(homeLayoutToJson(l.page).put("name", l.name))
-            })
+    /**
+     * 提交修改：先更新内存快照（后续读取立即生效），再调度后台落盘。
+     * 返回值表示“已受理”；落盘失败只记日志（与原同步实现失败时静默一致）。
+     */
+    private fun writeRepo(context: Context, repo: Repo): Boolean {
+        val app = context.applicationContext
+        synchronized(mRepoLock) { mRepo = repo }
+        SharedExecutor.io().execute { flushRepo(app) }
+        return true
+    }
+
+    /** 后台落盘：加锁串行化，且总是写当前最新快照（并发提交不会把旧数据写回） */
+    private fun flushRepo(context: Context) {
+        synchronized(mFlushLock) {
+            val repo = mRepo ?: return
+            try {
+                val o = JSONObject().apply {
+                    put("version", repo.version)
+                    put("active", repo.active)
+                    put("layouts", JSONArray().apply {
+                        for (l in repo.layouts) put(homeLayoutToJson(l.page).put("name", l.name))
+                    })
+                }
+                // 原子写：先写临时文件再 rename 覆盖，车机断电/进程被杀时不会留下半截 JSON
+                // 导致读取解析失败、全部自定义布局丢失（与 LyricsCache.save 同款策略）
+                val dst = file(context)
+                val tmp = File(context.filesDir, "$FILE.tmp")
+                tmp.writeText(o.toString(2))
+                if (!tmp.renameTo(dst)) {
+                    tmp.delete()
+                    Log.w(TAG, "writeRepo rename failed")
+                }
+            } catch (e: Exception) {
+                Log.w(TAG, "writeRepo failed", e)
+            }
         }
-        // 原子写：先写临时文件再 rename 覆盖，车机断电/进程被杀时不会留下半截 JSON
-        // 导致 loadRepo 解析失败、全部自定义布局丢失（与 LyricsCache.save 同款策略）
-        val dst = file(context)
-        val tmp = File(context.filesDir, "$FILE.tmp")
-        tmp.writeText(o.toString(2))
-        if (tmp.renameTo(dst)) true else { tmp.delete(); false }
-    } catch (e: Exception) {
-        Log.w(TAG, "writeRepo failed", e)
-        false
     }
 }

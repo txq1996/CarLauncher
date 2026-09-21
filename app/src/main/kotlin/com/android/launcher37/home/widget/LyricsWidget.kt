@@ -1,6 +1,7 @@
 package com.android.launcher37.home.widget
-import com.android.launcher37.LauncherActivity
 import com.android.launcher37.R
+import com.android.launcher37.data.AppQuery
+import com.android.launcher37.util.Ui
 
 import android.app.Activity
 import android.graphics.Bitmap
@@ -20,7 +21,6 @@ import com.android.launcher37.music.MusicLauncher
 import com.android.launcher37.util.SharedExecutor
 import com.android.launcher37.data.Store
 import com.android.launcher37.home.LrcParser
-import com.android.launcher37.home.LrcTimedLine
 import com.android.launcher37.home.LrclibProvider
 import com.android.launcher37.home.Lyrics
 import com.android.launcher37.home.LyricsData
@@ -111,19 +111,8 @@ class LyricsWidget(activity: Activity, spec: WidgetSpec) : WidgetView(activity, 
             WidgetProp(CFG_LINE_SPACING, "歌词行距", PropType.INT, "7", min = 0, max = 30)
         )
 
-    /** 全部可启动应用（label to packageName，字典序）供绑定选择 */
-    private fun launcherChoices(): List<Pair<String, String>> = try {
-        activity.packageManager.queryIntentActivities(
-            android.content.Intent(android.content.Intent.ACTION_MAIN)
-                .addCategory(android.content.Intent.CATEGORY_LAUNCHER), 0
-        ).mapNotNull { ri ->
-            val label = ri.loadLabel(activity.packageManager)?.toString()
-                ?: return@mapNotNull null
-            label to ri.activityInfo.packageName
-        }.sortedBy { it.first }
-    } catch (_: Throwable) {
-        emptyList()
-    }
+    /** 绑定候选（全部可启动应用，按包名去重 + label 字典序）：统一走 [AppQuery.launcherLabelPkg] */
+    private fun launcherChoices(): List<Pair<String, String>> = AppQuery.launcherLabelPkg(activity)
 
     private class LrcLine(val timeMs: Long, val text: String)
 
@@ -274,16 +263,11 @@ class LyricsWidget(activity: Activity, spec: WidgetSpec) : WidgetView(activity, 
         findViewById<android.widget.ProgressBar>(R.id.lyrics_progress)?.progressDrawable =
             activity.getDrawable(R.drawable.progress_music)
         // 静态文字色重读主题（歌名主色，其余副色/三级色）
-        fun text(id: Int, color: Int) {
-            findViewById<TextView>(id)?.setTextColor(
-                activity.resources.getColor(color, activity.theme)
-            )
-        }
-        text(R.id.tv_lyrics_track, R.color.foreground)
-        text(R.id.tv_lyrics_artist, R.color.foreground_tertiary)
-        text(R.id.lyrics_cur_time, R.color.foreground_tertiary)
-        text(R.id.lyrics_total_time, R.color.foreground_tertiary)
-        text(R.id.tv_lyrics_app_name, R.color.foreground_tertiary)
+        applyTextColors(R.color.foreground, R.id.tv_lyrics_track)
+        applyTextColors(
+            R.color.foreground_tertiary,
+            R.id.tv_lyrics_artist, R.id.lyrics_cur_time, R.id.lyrics_total_time, R.id.tv_lyrics_app_name
+        )
     }
 
     /** 播放控制按钮图标着色：矢量图 fillColor 只在 inflate 时解析，日夜切换需重设 tint */
@@ -314,16 +298,10 @@ class LyricsWidget(activity: Activity, spec: WidgetSpec) : WidgetView(activity, 
         }
     }
 
-    private fun toast(msg: String) =
-        android.widget.Toast.makeText(activity, msg, android.widget.Toast.LENGTH_SHORT).show()
+    private fun toast(msg: String) = Ui.toast(activity, msg)
 
     /** 0.5 秒后回到桌面，使刚进入的音乐 app 转入后台 */
-    private fun returnToHome() {
-        val h = android.content.Intent(android.content.Intent.ACTION_MAIN)
-            .addCategory(android.content.Intent.CATEGORY_HOME)
-            .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
-        try { activity.startActivity(h) } catch (_: Exception) {}
-    }
+    private fun returnToHome() = Ui.goHome(activity)
 
     // ── 取词与渲染（原 LyricsDelegate 迁移） ─────────────
 

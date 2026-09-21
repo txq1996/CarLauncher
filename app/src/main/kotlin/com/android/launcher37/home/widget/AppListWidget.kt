@@ -1,8 +1,9 @@
 package com.android.launcher37.home.widget
 import com.android.launcher37.R
-import com.android.launcher37.util.HoloPopup
 import com.android.launcher37.navi.MapActions
+import com.android.launcher37.util.AppListPopup
 import com.android.launcher37.util.IconCache
+import com.android.launcher37.util.Ui
 
 import android.app.Activity
 import android.graphics.drawable.Drawable
@@ -262,53 +263,30 @@ class AppListWidget(activity: Activity, spec: WidgetSpec) : WidgetView(activity,
      * 窗口不重定位，下半部分会超出屏幕不可点（Gravity.CENTER 定位竞态）。
      */
     private fun pickBinding(index: Int) {
-        val themed: android.content.Context = com.android.launcher37.util.HoloPopup.themedContext(activity)
-        val list = android.widget.ListView(themed)
-        var popup: android.widget.PopupWindow? = null
         val token = ++mPickerToken
         SharedExecutor.io().execute {
-            data class Item(val icon: Drawable?, val label: String, val bind: String)
-            val items = ArrayList<Item>()
-            items.add(Item(Store.normalizedGlyphIcon(activity, R.drawable.ic_drawer), "全部应用", "drawer"))
-            items.add(Item(Store.normalizedEmoji(activity, MapFeature.HOME_EMOJI), "回家", "map:home"))
-            items.add(Item(Store.normalizedEmoji(activity, MapFeature.COMPANY_EMOJI), "公司", "map:company"))
-            items.add(Item(Store.normalizedEmoji(activity, MapFeature.CLEAN_EMOJI), "清理", "clean"))
+            val items = ArrayList<AppListPopup.Item>()
+            items.add(AppListPopup.Item(Store.normalizedGlyphIcon(activity, R.drawable.ic_drawer), "全部应用", "drawer"))
+            items.add(AppListPopup.Item(Store.normalizedEmoji(activity, MapFeature.HOME_EMOJI), "回家", "map:home"))
+            items.add(AppListPopup.Item(Store.normalizedEmoji(activity, MapFeature.COMPANY_EMOJI), "公司", "map:company"))
+            items.add(AppListPopup.Item(Store.normalizedEmoji(activity, MapFeature.CLEAN_EMOJI), "清理", "clean"))
             for (name in LayoutRepository.listNames(activity)) {
-                items.add(Item(Store.normalizedGlyphIcon(activity, R.drawable.ic_layout), name, "layout:$name"))
+                items.add(AppListPopup.Item(Store.normalizedGlyphIcon(activity, R.drawable.ic_layout), name, "layout:$name"))
             }
             for (pair in SplitRepository.load(activity)) {
-                items.add(Item(
+                items.add(AppListPopup.Item(
                     Store.normalizedSplitIcon(activity, pair.left, pair.right),
                     "${Store.label(activity, pair.left)}|${Store.label(activity, pair.right)}", "split:${pair.id}"
                 ))
             }
             for (ri in AppQuery.launcherEntriesSorted(activity)) {
                 val id = AppQuery.appId(ri)
-                items.add(Item(Store.normalizedIcon(activity, id), Store.label(activity, id), "app:$id"))
+                items.add(AppListPopup.Item(Store.normalizedIcon(activity, id), Store.label(activity, id), "app:$id"))
             }
             activity.runOnUiThread {
                 if (token != mPickerToken || activity.isDestroyed || activity.isFinishing) return@runOnUiThread
-                list.adapter = object : android.widget.BaseAdapter() {
-                    override fun getCount() = items.size
-                    override fun getItem(position: Int) = items[position]
-                    override fun getItemId(position: Int) = position.toLong()
-                    override fun getView(position: Int, convertView: View?, parent: android.view.ViewGroup): View {
-                        val v = convertView ?: activity.layoutInflater.inflate(R.layout.item_app, parent, false)
-                        v.findViewById<android.widget.ImageView>(R.id.app_icon).setImageDrawable(items[position].icon)
-                        v.findViewById<TextView>(R.id.app_name).text = items[position].label
-                        return v
-                    }
-                }
-                list.onItemClickListener = android.widget.AdapterView.OnItemClickListener { _, _, pos, _ ->
-                    popup?.dismiss()
-                    setBinding(index, items[pos].bind)
-                }
-                // 适配器就绪后显示：窗口按完整内容测量，超高会被钳到屏内（列表可滚动）
-                popup = com.android.launcher37.util.HoloPopup.showWithWidth(
-                    activity,
-                    com.android.launcher37.util.HoloPopup.titledPanel(themed, "绑定第 ${index + 1} 项", list),
-                    com.android.launcher37.util.HoloPopup.WIDTH_SMALL
-                )
+                // 适配器就绪后再 show（超长列表滚动、避免空列表测量引起的 CENTER 定位竞态）
+                AppListPopup.show(activity, "绑定第 ${index + 1} 项", items) { setBinding(index, it.payload) }
             }
         }
     }
@@ -320,8 +298,7 @@ class AppListWidget(activity: Activity, spec: WidgetSpec) : WidgetView(activity,
         refresh()
     }
 
-    private fun toast(msg: String) =
-        android.widget.Toast.makeText(activity, msg, android.widget.Toast.LENGTH_SHORT).show()
+    private fun toast(msg: String) = Ui.toast(activity, msg)
 
     companion object {
         // 实例外观属性 config 键

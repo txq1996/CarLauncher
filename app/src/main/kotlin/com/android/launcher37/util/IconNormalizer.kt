@@ -146,35 +146,60 @@ object IconNormalizer {
     }
 
     private fun sampledGradientPaint(c: Context, src: Bitmap): Paint {
+        val avg = averageColor(src, intArrayOf(0x5F, 0x6B, 0x78))
+        brightenToward(avg, 120) // 提亮，避免过暗
+        // 与 surface_variant 混合 30% 保持主题一致性
+        val themeBg = c.resources.getColor(R.color.surface_variant)
+        val tr = (themeBg shr 16) and 0xFF; val tg = (themeBg shr 8) and 0xFF; val tb = themeBg and 0xFF
+        avg[0] = (avg[0] * 0.7f + tr * 0.3f).toInt()
+        avg[1] = (avg[1] * 0.7f + tg * 0.3f).toInt()
+        avg[2] = (avg[2] * 0.7f + tb * 0.3f).toInt()
+        return Paint(Paint.ANTI_ALIAS_FLAG).apply { shader = gradientShader(avg, NORM_SIZE) }
+    }
+
+    /**
+     * 采样图标主色（步长 7，仅统计 alpha ≥ 24 的像素），返回 `[r, g, b]`。
+     *
+     * 两条渐变底板路径共用；[fallback] 为无有效像素时的兜底 RGB
+     * （emoji 底板与透明图标底板原本取色不同，故作为参数保留）。
+     */
+    private fun averageColor(src: Bitmap, fallback: IntArray): IntArray {
         var r = 0; var g = 0; var b = 0; var n = 0
         val px = IntArray(src.width * src.height)
         src.getPixels(px, 0, src.width, 0, 0, src.width, src.height)
         var i = 0
         while (i < px.size) {
-            if ((px[i] ushr 24) >= 24) { r += (px[i] shr 16) and 0xFF; g += (px[i] shr 8) and 0xFF; b += px[i] and 0xFF; n++ }
+            if ((px[i] ushr 24) >= 24) {
+                r += (px[i] shr 16) and 0xFF; g += (px[i] shr 8) and 0xFF; b += px[i] and 0xFF; n++
+            }
             i += 7
         }
-        var avgR = if (n > 0) r / n else 0x5F
-        var avgG = if (n > 0) g / n else 0x6B
-        var avgB = if (n > 0) b / n else 0x78
-        // 提亮并混入主题 surface 避免过艳
-        var max = maxOf(avgR, avgG, avgB)
+        return if (n > 0) intArrayOf(r / n, g / n, b / n) else fallback
+    }
+
+    /** 主色最大分量低于 [threshold] 时按比例提亮到该值（不改色相，上限 255） */
+    private fun brightenToward(avg: IntArray, threshold: Int) {
+        var max = maxOf(avg[0], avg[1], avg[2])
         if (max == 0) max = 1
-        if (max < 120) {
-            val k = 120 / max.toFloat()
-            avgR = minOf(255, (avgR * k).toInt()); avgG = minOf(255, (avgG * k).toInt()); avgB = minOf(255, (avgB * k).toInt())
+        if (max < threshold) {
+            val k = threshold / max.toFloat()
+            avg[0] = minOf(255, (avg[0] * k).toInt())
+            avg[1] = minOf(255, (avg[1] * k).toInt())
+            avg[2] = minOf(255, (avg[2] * k).toInt())
         }
-        // 与 surface_variant 混合 30% 保持主题一致性
-        val themeBg = c.resources.getColor(R.color.surface_variant)
-        val tr = (themeBg shr 16) and 0xFF; val tg = (themeBg shr 8) and 0xFF; val tb = themeBg and 0xFF
-        avgR = (avgR * 0.7f + tr * 0.3f).toInt(); avgG = (avgG * 0.7f + tg * 0.3f).toInt(); avgB = (avgB * 0.7f + tb * 0.3f).toInt()
-        val topR = minOf(255, (avgR * 1.15f + 8).toInt()); val topG = minOf(255, (avgG * 1.15f + 8).toInt()); val topB = minOf(255, (avgB * 1.15f + 8).toInt())
-        val botR = (avgR * 0.82f).toInt(); val botG = (avgG * 0.82f).toInt(); val botB = (avgB * 0.82f).toInt()
+    }
+
+    /** 主色 → 上亮下暗线性渐变（top = avg×1.15+8；bottom = avg×0.82），跨度 [height] */
+    private fun gradientShader(avg: IntArray, height: Int): LinearGradient {
+        val topR = minOf(255, (avg[0] * 1.15f + 8).toInt())
+        val topG = minOf(255, (avg[1] * 1.15f + 8).toInt())
+        val topB = minOf(255, (avg[2] * 1.15f + 8).toInt())
+        val botR = (avg[0] * 0.82f).toInt()
+        val botG = (avg[1] * 0.82f).toInt()
+        val botB = (avg[2] * 0.82f).toInt()
         val topColor = 0xFF000000.toInt() or (topR shl 16) or (topG shl 8) or topB
         val botColor = 0xFF000000.toInt() or (botR shl 16) or (botG shl 8) or botB
-        return Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            shader = LinearGradient(0f, 0f, 0f, NORM_SIZE.toFloat(), topColor, botColor, Shader.TileMode.CLAMP)
-        }
+        return LinearGradient(0f, 0f, 0f, height.toFloat(), topColor, botColor, Shader.TileMode.CLAMP)
     }
 
     internal fun normalizeDrawable(c: Context, d: Drawable?): Drawable? {
@@ -207,44 +232,10 @@ object IconNormalizer {
     private fun withBackdrop(c: Context, src: Bitmap): Bitmap {
         val out = Bitmap.createBitmap(src.width, src.height, Bitmap.Config.ARGB_8888)
         val cv = Canvas(out)
-        val bg = Paint(Paint.ANTI_ALIAS_FLAG)
-        // 从图标像素提取主色生成渐变
-        val px = IntArray(src.width * src.height)
-        src.getPixels(px, 0, src.width, 0, 0, src.width, src.height)
-        var r = 0; var g = 0; var b = 0; var n = 0
-        var i = 0
-        while (i < px.size) {
-            if ((px[i] ushr 24) >= 24) {
-                r += (px[i] shr 16) and 0xFF
-                g += (px[i] shr 8) and 0xFF
-                b += px[i] and 0xFF
-                n++
-            }
-            i += 7
-        }
-        var avgR = if (n > 0) r / n else 230
-        var avgG = if (n > 0) g / n else 232
-        var avgB = if (n > 0) b / n else 237
-        var max = maxOf(avgR, avgG, avgB)
-        if (max == 0) max = 1
-        if (max < BACKDROP_MIN_BRIGHTNESS) {
-            val k = BACKDROP_MIN_BRIGHTNESS / max.toFloat()
-            avgR = minOf(255, (avgR * k).toInt())
-            avgG = minOf(255, (avgG * k).toInt())
-            avgB = minOf(255, (avgB * k).toInt())
-        }
-        val topR = minOf(255, (avgR * 1.15f + 8).toInt())
-        val topG = minOf(255, (avgG * 1.15f + 8).toInt())
-        val topB = minOf(255, (avgB * 1.15f + 8).toInt())
-        val botR = (avgR * 0.82f).toInt()
-        val botG = (avgG * 0.82f).toInt()
-        val botB = (avgB * 0.82f).toInt()
-        val topColor = 0xFF000000.toInt() or (topR shl 16) or (topG shl 8) or topB
-        val botColor = 0xFF000000.toInt() or (botR shl 16) or (botG shl 8) or botB
-        bg.shader = LinearGradient(
-            0f, 0f, 0f, src.height.toFloat(),
-            topColor, botColor, Shader.TileMode.CLAMP
-        )
+        // 从图标像素提取主色生成渐变（本路径不混主题色，提亮阈值见 BACKDROP_MIN_BRIGHTNESS）
+        val avg = averageColor(src, intArrayOf(230, 232, 237))
+        brightenToward(avg, BACKDROP_MIN_BRIGHTNESS)
+        val bg = Paint(Paint.ANTI_ALIAS_FLAG).apply { shader = gradientShader(avg, src.height) }
         cv.drawRoundRect(RectF(0f, 0f, src.width.toFloat(), src.height.toFloat()), CORNER_RADIUS, CORNER_RADIUS, bg)
         cv.drawBitmap(src, 0f, 0f, null)
         return out

@@ -1,6 +1,8 @@
 package com.android.launcher37.home.widget
 import com.android.launcher37.R
 import com.android.launcher37.drawer.DrawerStats
+import com.android.launcher37.util.FormatUtils
+import com.android.launcher37.util.Ui
 
 import android.app.Activity
 import android.bluetooth.BluetoothManager
@@ -14,9 +16,6 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import com.android.launcher37.util.MainThread
 import com.android.launcher37.util.SharedExecutor
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 
 /**
  * 状态栏 Widget：水平排列的文字状态指示器。
@@ -30,6 +29,12 @@ class StatusBarWidget(activity: Activity, spec: WidgetSpec) : WidgetView(activit
 
     private var tvTime: TextView? = null
     private val itemViews = LinkedHashMap<String, TextView>()
+
+    /**
+     * 本 Widget 自己的 CPU 采样基点：与抽屉/悬浮窗统计（`DrawerStats`）各持一份，
+     * 避免两处同时刷新时交替重置增量区间、把 CPU 百分比算成约一半区间。
+     */
+    private val cpuSampler = com.android.launcher37.drawer.CpuSampler()
 
     private val handler = MainThread.handler
     private val refreshRunnable = object : Runnable {
@@ -82,6 +87,9 @@ class StatusBarWidget(activity: Activity, spec: WidgetSpec) : WidgetView(activit
     }
 
     override fun start() {
+        // 幂等：PageHost.rebuild() 与 Activity.onStart/onResume 都会 startAll()，
+        // 先摘旧链再挂新链，否则每秒刷新的定时任务会叠加成双份 /proc、/sys、binder 读取
+        handler.removeCallbacks(refreshRunnable)
         handler.postDelayed(refreshRunnable, 1000L)
         refreshAllText()
     }
@@ -90,15 +98,19 @@ class StatusBarWidget(activity: Activity, spec: WidgetSpec) : WidgetView(activit
         handler.removeCallbacks(refreshRunnable)
     }
 
+    /** 与 [TimeWidget] 同理：widget 被移除后不会再收到 stop()，销毁即摘除自续任务 */
+    override fun destroy() {
+        stop()
+    }
+
     private fun buildItems() {
         val container = findViewById<LinearLayout>(R.id.status_container) ?: return
         container.removeAllViews()
         tvTime = null
         itemViews.clear()
         val keys = orderedKeys()
-        val density = resources.displayMetrics.density
         val size = cfgInt(CFG_SIZE, DEFAULT_SIZE).toFloat()
-        val spacing = (8 * density).toInt()
+        val spacing = Ui.dp(activity, 8) // 项间距 8dp
         val textColor = resources.getColor(R.color.foreground, activity.theme)
         for (key in keys) {
             if (!cfgBool("sb_show_$key", true)) continue
@@ -169,7 +181,7 @@ class StatusBarWidget(activity: Activity, spec: WidgetSpec) : WidgetView(activit
         "signal" -> readSignalState()
         "hotspot" -> readHotspotState()
         "cpu" -> {
-            val v = DrawerStats.readCpuPercent()
+            val v = cpuSampler.percent() // 本 Widget 的独立采样基点，与抽屉统计互不干扰
             if (v >= 0) "CPU $v%" else "CPU --"
         }
         "temp" -> {
@@ -184,13 +196,10 @@ class StatusBarWidget(activity: Activity, spec: WidgetSpec) : WidgetView(activit
     }
 
     private fun formatTime(): String {
-        val fmtKey = cfg(CFG_TIME_FMT, "0")
+        // 预设 0=HH:mm 1=HH:mm:ss 2=yyyy-MM-dd HH:mm；选"自定义"时用自定义模板
+        val preset = cfg(CFG_TIME_FMT, "0").toIntOrNull() ?: 0
         val custom = cfg(CFG_CUSTOM_FMT, "").takeIf { it.isNotBlank() }
-        val pattern = if (fmtKey == "custom" && custom != null) custom else when (fmtKey) {
-            "1" -> "HH:mm:ss"; "2" -> "yyyy-MM-dd HH:mm"; else -> "HH:mm"
-        }
-        return try { SimpleDateFormat(pattern, Locale.getDefault()).format(Date()) }
-        catch (_: Exception) { "00:00" }
+        return FormatUtils.formatClock(preset, custom)
     }
 
     private fun orderedKeys(): List<String> {
@@ -206,7 +215,9 @@ class StatusBarWidget(activity: Activity, spec: WidgetSpec) : WidgetView(activit
     private fun readBtState(): String {
         val bm = activity.getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager ?: return "BT"
         val adapter = bm.adapter ?: return "BT"
-        return if (adapter.isEnabled) "BT ON" else "BT OFF"
+        // 非 system uid 或权限被收紧时 isEnabled 可能抛 SecurityException：降级为不带开关态的 "BT"
+        return try { if (adapter.isEnabled) "BT ON" else "BT OFF" }
+        catch (_: Exception) { "BT" }
     }
 
     private fun readWifiState(): String {

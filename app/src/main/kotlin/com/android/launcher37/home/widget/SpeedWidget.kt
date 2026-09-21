@@ -1,5 +1,6 @@
 package com.android.launcher37.home.widget
 import com.android.launcher37.R
+import com.android.launcher37.util.Ui
 
 import android.app.Activity
 import android.util.TypedValue
@@ -142,21 +143,13 @@ class SpeedWidget(activity: Activity, spec: WidgetSpec) : WidgetView(activity, s
         val mockInfo = NaviTextClient.NaviInfo().apply { mode = if (cruise) NaviTextClient.Mode.CRUISE else NaviTextClient.Mode.NAV }
         applyNaviOrder(cruise, mockInfo, if (cruise) AmapNaviListener.lastCruiseInfo else AmapNaviListener.lastNaviInfo)
         // 静态 XML 行的固定颜色重读主题（动态行由上面的重建重取）
-        fun text(id: Int, color: Int) {
-            findViewById<TextView>(id)?.setTextColor(
-                activity.resources.getColor(color, activity.theme)
-            )
-        }
-        text(R.id.tv_navi_dist, R.color.foreground)
-        text(R.id.tv_navi_road, R.color.foreground)
-        text(R.id.tv_navi_dest, R.color.foreground_secondary)
-        text(R.id.tv_navi_eta_text, R.color.foreground_tertiary)
-        text(R.id.tv_navi_light_count, R.color.foreground_tertiary)
-        text(R.id.tv_navi_exit, R.color.foreground_tertiary)
-        text(R.id.tv_navi_direction, R.color.foreground_tertiary)
-        text(R.id.tv_navi_alert, R.color.foreground_tertiary)
-        text(R.id.tv_navi_remain, R.color.foreground_tertiary)
-        text(R.id.tv_navi_time, R.color.foreground_tertiary)
+        applyTextColors(R.color.foreground, R.id.tv_navi_dist, R.id.tv_navi_road)
+        applyTextColors(R.color.foreground_secondary, R.id.tv_navi_dest)
+        applyTextColors(
+            R.color.foreground_tertiary,
+            R.id.tv_navi_eta_text, R.id.tv_navi_light_count, R.id.tv_navi_exit,
+            R.id.tv_navi_direction, R.id.tv_navi_alert, R.id.tv_navi_remain, R.id.tv_navi_time
+        )
     }
 
     override fun destroy() {
@@ -299,7 +292,7 @@ class SpeedWidget(activity: Activity, spec: WidgetSpec) : WidgetView(activity, s
         maxLines = 1
         layoutParams = LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT
-        ).apply { marginStart = (8 * activity.resources.displayMetrics.density).toInt() }
+        ).apply { marginStart = Ui.dp(activity, 8) }
     }
 
     private fun createTrafficTextView(fontPx: Int): TextView = TextView(activity).apply {
@@ -311,7 +304,7 @@ class SpeedWidget(activity: Activity, spec: WidgetSpec) : WidgetView(activity, s
         paint.isFakeBoldText = true
         layoutParams = LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT
-        ).apply { topMargin = (4 * activity.resources.displayMetrics.density).toInt() }
+        ).apply { topMargin = Ui.dp(activity, 4) }
     }
 
     private fun getSpeedColor(): Int {

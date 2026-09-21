@@ -1,10 +1,8 @@
 package com.android.launcher37.util
 import com.android.launcher37.SettingsActivity
 import com.android.launcher37.R
-import com.android.launcher37.util.Prefs
 import android.app.Activity
 import android.content.Context
-import android.content.res.Configuration
 import android.view.ContextThemeWrapper
 import android.view.Gravity
 import android.view.View
