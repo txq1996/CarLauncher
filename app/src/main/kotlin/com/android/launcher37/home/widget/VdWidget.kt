@@ -80,6 +80,7 @@ class VdWidget(activity: Activity, spec: WidgetSpec) : WidgetView(activity, spec
         // 边框 stroke（divider 色）随日夜主题重取；标签文字为固定白（叠视频黑遮罩，不随主题）
         background = activity.getDrawable(R.drawable.bg_pip_frame)
         applyContainerClip()
+        findViewById<View>(R.id.vd_frame)?.invalidate()
     }
 
     override fun ensureLaunched() {
@@ -115,7 +116,8 @@ class VdWidget(activity: Activity, spec: WidgetSpec) : WidgetView(activity, spec
         val container = findViewById<View>(R.id.vd_container) ?: return
         container.outlineProvider = object : android.view.ViewOutlineProvider() {
             override fun getOutline(view: View, outline: android.graphics.Outline) {
-                outline.setRoundRect(0, 0, view.width, view.height, 12f)
+                // 与卡片 18px 圆角一致；SurfaceView 本身不受裁剪，圆角由 vd_frame 遮挡实现
+                outline.setRoundRect(0, 0, view.width, view.height, 18f)
             }
         }
         container.clipToOutline = true
