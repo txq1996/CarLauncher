@@ -25,7 +25,7 @@ class VdFrameOverlay @JvmOverloads constructor(
 ) : View(context, attrs) {
 
     /** 与 WidgetView.setCardBackground / bg_pip_frame 保持一致：18px 圆角 */
-    private val corner = 18f
+    private val corner = 14f
 
     private val rect = RectF()
     private val maskPath = Path()

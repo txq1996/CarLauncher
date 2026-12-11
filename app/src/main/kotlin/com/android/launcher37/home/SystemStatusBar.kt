@@ -280,16 +280,16 @@ class SystemStatusBar @JvmOverloads constructor(
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT, px(28)
-            ).apply { marginEnd = px(16) }
+                LinearLayout.LayoutParams.WRAP_CONTENT, px(34)
+            ).apply { marginEnd = px(18) }
         }
         naviIcon = ImageView(context).apply {
-            layoutParams = LinearLayout.LayoutParams(px(20), px(20))
+            layoutParams = LinearLayout.LayoutParams(px(26), px(26))
             scaleType = ImageView.ScaleType.FIT_CENTER
             visibility = View.GONE
         }
         naviDist = TextView(context).apply {
-            setTextSize(TypedValue.COMPLEX_UNIT_PX, 17f)
+            setTextSize(TypedValue.COMPLEX_UNIT_PX, 24f)
             includeFontPadding = false
             maxLines = 1
             typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
@@ -303,7 +303,7 @@ class SystemStatusBar @JvmOverloads constructor(
             visibility = View.GONE
         }
         naviSec = TextView(context).apply {
-            setTextSize(TypedValue.COMPLEX_UNIT_PX, 17f)
+            setTextSize(TypedValue.COMPLEX_UNIT_PX, 22f)
             includeFontPadding = false
             maxLines = 1
             typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
@@ -386,7 +386,7 @@ class SystemStatusBar @JvmOverloads constructor(
 
     private fun addItem(key: String, iconRes: Int, withText: Boolean): View {
         val icon = ImageView(context).apply {
-            layoutParams = LinearLayout.LayoutParams(px(20), px(20))
+            layoutParams = LinearLayout.LayoutParams(px(24), px(24))
             scaleType = ImageView.ScaleType.FIT_CENTER
             setImageResource(iconRes)
             // 统一用 tintList：setImageResource 换图后仍保持着色，避免偶发「图标变全白」
@@ -397,14 +397,14 @@ class SystemStatusBar @JvmOverloads constructor(
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT, px(28)
-            ).apply { marginEnd = px(16) }
+                LinearLayout.LayoutParams.WRAP_CONTENT, px(34)
+            ).apply { marginEnd = px(18) }
             addView(icon)
         }
         var text: TextView? = null
         if (withText) {
             text = TextView(context).apply {
-                setTextSize(TypedValue.COMPLEX_UNIT_PX, 17f)
+                setTextSize(TypedValue.COMPLEX_UNIT_PX, 20f)
                 includeFontPadding = false
                 maxLines = 1
                 typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)

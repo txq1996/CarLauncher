@@ -16,14 +16,14 @@
 	<!-- 交互状态：Pressed、Selected、Focused、对话框等强调区域 -->
 	<color name="surface_highlight">#2B3540</color>
 
-	<!-- 一级内容：标题、正文、主要文字、主要 Icon -->
-	<color name="foreground">#EEF2F8</color>
+	<!-- 一级内容：夜间不用纯白（#EEF2F8 在弱光下有眩光感），降到 90% 亮度 -->
+	<color name="foreground">#E4EAF2</color>
 
 	<!-- 二级内容：副标题、单位、辅助信息、次要文字 -->
 	<color name="foreground_secondary">#A7B4C5</color>
 
 	<!-- 三级内容：弱辅助信息、次要提示、低优先级文字 -->
-	<color name="foreground_tertiary">#74828F</color>
+	<color name="foreground_tertiary">#8B99A8</color>
 
 	<!-- 结构边界：分割线、边框、描边 -->
 	<!-- 夜间红绿灯：降低饱和度与亮度，避免黑底上刺眼 -->

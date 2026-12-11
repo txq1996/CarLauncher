@@ -82,11 +82,11 @@ class LyricsWidget(activity: Activity, spec: WidgetSpec) : WidgetView(activity, 
 
     // 行数/字号/间距（读实例 config，属性面板调整后实时重建）
     private val lineCount: Int get() = cfgInt(CFG_LINES, 10)
-    private val curSize: Int get() = cfgInt(CFG_SIZE_CUR, 18)
-    private val otherSize: Int get() = cfgInt(CFG_SIZE_OTHER, 16)
-    private val trackSize: Int get() = cfgInt(CFG_SIZE_TRACK, 24)
-    private val artistSize: Int get() = cfgInt(CFG_SIZE_ARTIST, 15)
-    private val timeSize: Int get() = cfgInt(CFG_SIZE_TIME, 13)
+    private val curSize: Int get() = cfgInt(CFG_SIZE_CUR, 22)
+    private val otherSize: Int get() = cfgInt(CFG_SIZE_OTHER, 18)
+    private val trackSize: Int get() = cfgInt(CFG_SIZE_TRACK, 26)
+    private val artistSize: Int get() = cfgInt(CFG_SIZE_ARTIST, 17)
+    private val timeSize: Int get() = cfgInt(CFG_SIZE_TIME, 14)
     // 与属性面板 WidgetProp(CFG_GAP, ..., "7") 的缺省一致
     private val lineGap: Int get() = cfgInt(CFG_GAP, 7)
     private val lineSpacing: Int get() = cfgInt(CFG_LINE_SPACING, 7)

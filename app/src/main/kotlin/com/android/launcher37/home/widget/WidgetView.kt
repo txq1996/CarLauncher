@@ -154,7 +154,7 @@ abstract class WidgetView(
     /** 卡片底：18px 圆角 surface + 1px 描边；withCard=false 时清除（VDWidget 无卡底） */
     protected fun setCardBackground(withCard: Boolean) {
         background = if (withCard) GradientDrawable().apply {
-            cornerRadius = 18f
+            cornerRadius = 14f
             setColor(resources.getColor(R.color.surface, context.theme))
             setStroke(1, resources.getColor(R.color.divider, context.theme))
         } else null

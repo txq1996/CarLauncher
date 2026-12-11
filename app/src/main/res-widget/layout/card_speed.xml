@@ -54,7 +54,7 @@
                 android:includeFontPadding="false"
                 android:maxLines="1"
                 android:textColor="@color/foreground_secondary"
-                android:textSize="17px"
+                android:textSize="22px"
                 android:textStyle="bold" />
         </LinearLayout>
 
@@ -78,8 +78,8 @@
 
                 <ImageView
                     android:id="@+id/iv_turn_icon"
-                    android:layout_width="52px"
-                    android:layout_height="52px"
+                    android:layout_width="64px"
+                    android:layout_height="64px"
                     android:scaleType="fitCenter"
                     android:src="@drawable/navinfo_icon9" />
 
@@ -91,7 +91,7 @@
                     android:includeFontPadding="false"
                     android:maxLines="1"
                     android:textColor="@color/foreground"
-                    android:textSize="40px"
+                    android:textSize="48px"
                     android:textStyle="bold" />
             </LinearLayout>
 
@@ -106,7 +106,7 @@
                 android:includeFontPadding="false"
                 android:maxLines="2"
                 android:textColor="@color/foreground"
-                android:textSize="22px"
+                android:textSize="26px"
                 android:textStyle="bold" />
 
             <!-- 终点名称（secondary） -->
@@ -137,7 +137,7 @@
                     android:includeFontPadding="false"
                     android:maxLines="1"
                     android:textColor="@color/foreground_tertiary"
-                    android:textSize="16px" />
+                    android:textSize="20px" />
 
                 <TextView
                     android:id="@+id/tv_navi_time"
@@ -147,7 +147,7 @@
                     android:includeFontPadding="false"
                     android:maxLines="1"
                     android:textColor="@color/foreground_tertiary"
-                    android:textSize="16px" />
+                    android:textSize="20px" />
             </LinearLayout>
 
             <TextView android:id="@+id/tv_navi_alert" style="@style/NaviHint" />

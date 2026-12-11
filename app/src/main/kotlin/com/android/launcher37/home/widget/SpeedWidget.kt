@@ -207,7 +207,7 @@ class SpeedWidget(activity: Activity, spec: WidgetSpec) : WidgetView(activity, s
         // traffic 不再是「大号倒计时数字」，而是胶囊内的小字，默认 17px 并限幅，
         // 避免旧配置里 36px 的字号把胶囊撑爆、文字被裁
         val defaults = mapOf(
-            "speed" to 110, "speed_unit" to 20, "limit" to 17, "traffic" to 17
+            "speed" to 120, "speed_unit" to 24, "limit" to 20, "traffic" to 22
         )
 
         val shown = ArrayList<Pair<String, Int>>()
@@ -243,7 +243,7 @@ class SpeedWidget(activity: Activity, spec: WidgetSpec) : WidgetView(activity, s
                     getOrCreateSpeedUnitRow().addView(tv)
                 }
                 // 灯态不再是动态 TextView：固定胶囊在布局里，这里只应用字号（限幅 12~20）
-                "traffic" -> trafficFontPx = fontPx.coerceIn(12, 20)
+                "traffic" -> trafficFontPx = fontPx.coerceIn(18, 26)
             }
         }
         mTvTrafficSec?.setTextSize(TypedValue.COMPLEX_UNIT_PX, trafficFontPx.toFloat())

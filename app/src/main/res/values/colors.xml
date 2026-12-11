@@ -27,7 +27,7 @@
 	<color name="foreground_secondary">#46536A</color>
 
 	<!-- 三级内容：弱辅助信息、次要提示、低优先级文字 -->
-	<color name="foreground_tertiary">#77859A</color>
+	<color name="foreground_tertiary">#6B7A8F</color>
 
 	<!-- 结构边界：分割线、边框、描边 -->
 	<color name="divider">#DCE3EC</color>

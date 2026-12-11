@@ -158,8 +158,8 @@ object LayoutRepository {
     /** 默认布局：中 VD（默认高德）+ 右音乐卡（左侧应用栏已移除，改由底部状态栏的
      *  「全部应用」图标进入抽屉）。四边 14px 安全边距、卡片间距 12px。 */
     fun defaultLayout(screenW: Int, screenH: Int): HomeLayout {
-        val pad = 14
-        val gap = 12
+        val pad = 12
+        val gap = 8
         val contentH = screenH - pad * 2
         // 左侧栏已移除：画布从最左侧边距直接开始
         val leftW = 0
