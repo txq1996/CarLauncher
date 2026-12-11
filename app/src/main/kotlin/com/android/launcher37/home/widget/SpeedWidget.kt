@@ -13,6 +13,7 @@ import android.widget.TextView
 import com.android.launcher37.navi.AmapNaviListener
 import com.android.launcher37.navi.NaviSource
 import com.android.launcher37.navi.SpeedSource
+import com.android.launcher37.navi.WeCarNaviListener
 import com.android.launcher37.util.FormatUtils
 import com.android.launcher37.navi.NaviTextClient
 import com.android.launcher37.SettingsActivity
@@ -33,7 +34,7 @@ import com.android.launcher37.util.SysProps
  * 允许多实例：渲染到各自的 navi_panel。
  */
 class SpeedWidget(activity: Activity, spec: WidgetSpec) : WidgetView(activity, spec, R.layout.card_speed),
-    SpeedClient.Listener, AmapNaviListener.Listener, NaviTextClient.Listener {
+    SpeedClient.Listener, AmapNaviListener.Listener, NaviTextClient.Listener, WeCarNaviListener.Listener {
 
     override val displayName = "车速/导航"
 
@@ -126,6 +127,7 @@ class SpeedWidget(activity: Activity, spec: WidgetSpec) : WidgetView(activity, s
         AmapNaviListener.addListener(this)
         SpeedSource.addListener(this)
         NaviSource.addListener(this)
+        WeCarNaviListener.addListener(this)
         // 启动时默认显示巡航区域（包含车速）
         setCruise(true)
         mPanel.visibility = View.VISIBLE
@@ -137,6 +139,7 @@ class SpeedWidget(activity: Activity, spec: WidgetSpec) : WidgetView(activity, s
         AmapNaviListener.removeListener(this)
         SpeedSource.removeListener(this)
         NaviSource.removeListener(this)
+        WeCarNaviListener.removeListener(this)
     }
 
     /** 日/夜主题切换后清空结构签名强制全量重建（动态文字/图标重读色） */
@@ -404,6 +407,40 @@ class SpeedWidget(activity: Activity, spec: WidgetSpec) : WidgetView(activity, s
 
     /** 显示域速度（mph 模式换算） */
     fun displaySpeed(kmh: Int): Int = if (mMiles) Math.round(kmh * MILE_RATIO) else kmh
+
+    // ── 腾讯地图车机版广播回调 ──────────────────────────
+
+    /**
+     * 腾讯导航数据（KEY_TYPE=2002）转成导航卡模型后走同一条渲染路径。
+     * 腾讯没有 ETA 文本/出口/车头角度，只有剩余红绿灯，因此 ext 里只填该字段，
+     * 其余依赖 ext 的行会因空文本自动隐藏。
+     */
+    override fun onWeCarInfo(info: WeCarNaviListener.WeCarInfo) {
+        val ni = NaviTextClient.NaviInfo().apply {
+            mode = NaviTextClient.Mode.NAV
+            icon = WeCarNaviListener.directionToAmapIcon(info.direction)
+            segRemainDis = if (info.segRemainDis >= 0) info.segRemainDis else 0
+            remainDis = if (info.remainDis >= 0) info.remainDis else 0
+            remainTime = if (info.remainTime >= 0) info.remainTime else 0
+            curRoadName = info.curRoadName
+            nextRoadName = info.nextRoadName
+            limitedSpeed = info.limitedSpeed
+        }
+        if (info.curSpeed >= 0) {
+            mAmapSpeed = info.curSpeed
+            applySpeed(resolveSpeed())
+        }
+        setLimit(if (info.limitedSpeed > 0) info.limitedSpeed else -1)
+        setCruise(false)
+        mPanel.visibility = View.VISIBLE
+        val ext = AmapNaviListener.NaviInfo(remainLightNum = if (info.remainLightNum > 0) info.remainLightNum else 0)
+        applyNaviOrder(false, ni, ext)
+    }
+
+    override fun onWeCarEnded() {
+        // 腾讯导航结束：高德也没有导航数据时回落到巡航态
+        if (AmapNaviListener.lastNaviInfo == null) onNaviStopped()
+    }
 
     // ═══════════════ 导航行渲染（原 NaviPanelDelegate） ═══════════════
 
