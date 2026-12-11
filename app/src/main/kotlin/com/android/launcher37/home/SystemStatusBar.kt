@@ -51,7 +51,7 @@ import java.util.Locale
 class SystemStatusBar @JvmOverloads constructor(
     context: Context,
     attrs: AttributeSet? = null
-) : FrameLayout(context, attrs), SpeedClient.Listener, NaviMini.Listener {
+) : FrameLayout(context, attrs), SpeedClient.Listener, NaviMini.Listener, WeatherClient.Listener {
 
     /** 顶栏条目：图标 + 可选文字（连接图标无文字） */
     private class Item(val icon: ImageView, val text: TextView?)
@@ -60,6 +60,7 @@ class SystemStatusBar @JvmOverloads constructor(
     private var tvDate: TextView? = null
     private var itemsRow: LinearLayout? = null
     private var btnDrawer: View? = null
+    private var tvWeather: TextView? = null
 
     /** 「全部应用」抽屉入口点击（由 LauncherActivity 注入，打开 AppDrawer） */
     var onDrawerClick: (() -> Unit)? = null
@@ -146,12 +147,14 @@ class SystemStatusBar @JvmOverloads constructor(
         lastSysCheck = 0L
         SpeedSource.addListener(this)
         NaviMini.addListener(this)
+        WeatherClient.addListener(this)
         start()
     }
 
     override fun onDetachedFromWindow() {
         stop()
         NaviMini.removeListener(this)
+        WeatherClient.removeListener(this)
         SpeedSource.removeListener(this)
         super.onDetachedFromWindow()
     }
@@ -254,6 +257,13 @@ class SystemStatusBar @JvmOverloads constructor(
                     chip.visibility = if (hasSpeedData()) View.VISIBLE else View.GONE
                     bucket(categoryOf(key)) += chip
                 }
+                ITEM_WEATHER -> {
+                    val chip = addItem("weather", R.drawable.ic_temp, withText = true)
+                    tvWeather = items["weather"]?.text
+                    chip.visibility = if (WeatherClient.current.valid) View.VISIBLE else View.GONE
+                    bucket(categoryOf(key)) += chip
+                    renderWeather(WeatherClient.current)
+                }
                 ITEM_CPU -> bucket(categoryOf(key)) += addItem("cpu", R.drawable.ic_cpu, withText = true)
                 ITEM_TEMP -> bucket(categoryOf(key)) += addItem("temp", R.drawable.ic_temp, withText = true)
                 ITEM_MEM -> bucket(categoryOf(key)) += addItem("mem", R.drawable.ic_mem, withText = true)
@@ -269,7 +279,8 @@ class SystemStatusBar @JvmOverloads constructor(
 
         for (g in groups) {
             for (v in g.second) {
-                if (v.visibility == View.VISIBLE) row.addView(v)
+                // 天气项常驻（GONE 零占位），保证异步拿到数据后能直接显示
+                if (v.visibility == View.VISIBLE || v === tvWeather?.parent) row.addView(v)
             }
         }
         configSig = configSignature()
@@ -384,6 +395,26 @@ class SystemStatusBar @JvmOverloads constructor(
 
     override fun onMiniState(state: NaviMini.State) {
         renderNavi(state)
+    }
+
+    override fun onWeather(w: WeatherClient.Weather) {
+        android.util.Log.i("SystemStatusBar", "weather <- city=${w.city} temp=${w.tempC} code=${w.code}")
+        renderWeather(w)
+    }
+
+    /** 天气条目：`☀ 26° 深圳`；没有数据时整项 GONE（不占位、不留空胶囊） */
+    private fun renderWeather(w: WeatherClient.Weather) {
+        val tv = tvWeather ?: return
+        if (!w.valid) {
+            (tv.parent as? View)?.visibility = View.GONE
+            return
+        }
+        (tv.parent as? View)?.visibility = View.VISIBLE
+        val temp = if (w.tempC != Int.MIN_VALUE) "${w.tempC}°" else ""
+        val city = w.city?.takeIf { it.isNotBlank() } ?: ""
+        tv.text = listOf(WeatherClient.symbol(w.code), temp, city)
+            .filter { it.isNotBlank() }
+            .joinToString(" ")
     }
 
     /** 车速是否有数据：IPC 就绪，或高德广播已给出当前车速 */
@@ -707,6 +738,8 @@ class SystemStatusBar @JvmOverloads constructor(
         const val ITEM_DATE = "date"
         /** 导航摘要：转向 + 本段距离 + 路口灯态（有导航时才出现） */
         const val ITEM_NAVI = "navi"
+        /** 天气 + 所在城市 */
+        const val ITEM_WEATHER = "weather"
         const val ITEM_CONN = "conn"
         const val ITEM_SPEED = "speed"
         const val ITEM_CPU = "cpu"
@@ -714,13 +747,14 @@ class SystemStatusBar @JvmOverloads constructor(
         const val ITEM_MEM = "mem"
 
         /** 右侧可排序项（默认顺序） */
-        const val DEFAULT_ORDER = "navi,conn,speed,cpu,temp,mem"
-        val ORDERABLE = listOf(ITEM_NAVI, ITEM_CONN, ITEM_SPEED, ITEM_CPU, ITEM_TEMP, ITEM_MEM)
+        const val DEFAULT_ORDER = "navi,weather,conn,speed,cpu,temp,mem"
+        val ORDERABLE = listOf(ITEM_NAVI, ITEM_WEATHER, ITEM_CONN, ITEM_SPEED, ITEM_CPU, ITEM_TEMP, ITEM_MEM)
 
         /** 设置页展示用：key → 名称 / 图标 */
         val LABELS = linkedMapOf(
             ITEM_DATE to "日期",
             ITEM_NAVI to "导航摘要（转向 / 距离 / 红绿灯）",
+            ITEM_WEATHER to "天气与所在城市",
             ITEM_CONN to "连接图标（WiFi / 蓝牙 / 信号 / 热点）",
             ITEM_SPEED to "车速",
             ITEM_CPU to "CPU 占用",
@@ -730,6 +764,7 @@ class SystemStatusBar @JvmOverloads constructor(
         val ICONS = mapOf(
             ITEM_DATE to R.drawable.ic_calendar,
             ITEM_NAVI to R.drawable.navinfo_icon9,
+            ITEM_WEATHER to R.drawable.ic_temp,
             ITEM_CONN to R.drawable.ic_wifi_4,
             ITEM_SPEED to R.drawable.ic_speed,
             ITEM_CPU to R.drawable.ic_cpu,

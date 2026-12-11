@@ -1,11 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 开始按钮：圆形凸起（Win7 开始键语言）——浅色圆底 + 一圈内描边，按下有 ripple -->
+<!-- 开始按钮：正方形直角块，贴底栏左边缘与下边缘（Win7 开始键的"左侧整块"语言） -->
 <ripple xmlns:android="http://schemas.android.com/apk/res/android"
     android:color="@color/surface_highlight">
     <item>
-        <shape android:shape="oval">
+        <shape android:shape="rectangle">
             <solid android:color="@color/accent_soft" />
-            <stroke android:width="1px" android:color="@color/accent" />
         </shape>
     </item>
 </ripple>

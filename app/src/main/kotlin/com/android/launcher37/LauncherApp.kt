@@ -32,6 +32,8 @@ class LauncherApp : Application() {
         BaiduNaviProbe.start(this)
         // 状态栏导航摘要：把高德/腾讯两路数据归一成「转向 + 距离 + 灯态」的迷你状态
         NaviMini.start()
+        // 底栏天气/城市：IP 定位 + open-meteo，零权限零 Key
+        com.android.launcher37.home.WeatherClient.start()
         // 腾讯红绿灯倒计时：广播里没有，试 AIDL getTrafficGuideInfo / getNewestGuideInfo
         WeCarSdkProbe.start(this)
         // 多实例 Widget 共享的系统资源客户端：attach 上下文后由首/末监听者惰性启停，

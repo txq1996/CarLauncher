@@ -10,32 +10,22 @@
     android:background="@drawable/bg_system_bar"
     android:gravity="center_vertical"
     android:orientation="horizontal"
-    android:paddingStart="10px"
-    android:paddingEnd="10px">
+    android:paddingStart="0px"
+    android:paddingEnd="14px">
 
-    <!-- 全部应用：Win7 开始键式圆形大按钮（56px 热区，30px 图标），贴底栏最左侧 -->
+    <!-- 全部应用：正方形按钮，贴底栏左边缘与下边缘（与栏同高） -->
     <ImageView
         android:id="@+id/btn_app_drawer"
-        android:layout_width="56px"
-        android:layout_height="56px"
+        android:layout_width="60px"
+        android:layout_height="60px"
         android:background="@drawable/bg_start_button"
         android:contentDescription="全部应用"
-        android:padding="13px"
+        android:padding="15px"
+        android:scaleType="fitCenter"
         android:src="@drawable/ic_drawer"
-        android:tint="@color/accent" />
+        android:tint="@color/foreground" />
 
 
-    <TextView
-        android:id="@+id/sb_date"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginStart="12px"
-        android:includeFontPadding="false"
-        android:maxLines="1"
-        android:paddingTop="5px"
-        android:text="1月1日 周一"
-        android:textColor="@color/foreground_secondary"
-        android:textSize="16px" />
 
     <View
         android:layout_width="0px"
@@ -48,6 +38,18 @@
         android:layout_height="match_parent"
         android:gravity="center_vertical"
         android:orientation="horizontal" />
+
+    <TextView
+        android:id="@+id/sb_date"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="16px"
+        android:includeFontPadding="false"
+        android:maxLines="1"
+        android:paddingTop="5px"
+        android:text="1月1日 周一"
+        android:textColor="@color/foreground_secondary"
+        android:textSize="16px" />
 
     <TextView
         android:id="@+id/sb_clock"
