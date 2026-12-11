@@ -13,29 +13,17 @@
     android:paddingStart="10px"
     android:paddingEnd="10px">
 
-    <!-- 全部应用入口：44px 可点区域包 24px 图标，贴底栏最左侧 -->
+    <!-- 全部应用：Win7 开始键式圆形大按钮（56px 热区，30px 图标），贴底栏最左侧 -->
     <ImageView
         android:id="@+id/btn_app_drawer"
-        android:layout_width="48px"
-        android:layout_height="48px"
-        android:background="@drawable/bg_icon_btn"
+        android:layout_width="56px"
+        android:layout_height="56px"
+        android:background="@drawable/bg_start_button"
         android:contentDescription="全部应用"
-        android:padding="10px"
+        android:padding="13px"
         android:src="@drawable/ic_drawer"
-        android:tint="@color/foreground" />
+        android:tint="@color/accent" />
 
-    <TextView
-        android:id="@+id/sb_clock"
-        android:layout_width="wrap_content"
-        android:layout_marginStart="8px"
-        android:layout_height="wrap_content"
-        android:includeFontPadding="false"
-        android:letterSpacing="0.01"
-        android:maxLines="1"
-        android:text="00:00"
-        android:textColor="@color/foreground"
-        android:textSize="28px"
-        android:textStyle="bold" />
 
     <TextView
         android:id="@+id/sb_date"
@@ -61,14 +49,18 @@
         android:gravity="center_vertical"
         android:orientation="horizontal" />
 
-    <ImageView
-        android:id="@+id/btn_system_settings"
-        android:layout_width="44px"
-        android:layout_height="44px"
-        android:layout_marginStart="4px"
-        android:background="@drawable/bg_icon_btn"
-        android:contentDescription="桌面设置"
-        android:padding="9px"
-        android:src="@drawable/ic_gear"
-        android:tint="@color/foreground_secondary" />
+    <TextView
+        android:id="@+id/sb_clock"
+        android:layout_width="wrap_content"
+        android:layout_marginStart="18px"
+        android:layout_height="wrap_content"
+        android:includeFontPadding="false"
+        android:letterSpacing="0.01"
+        android:maxLines="1"
+        android:text="00:00"
+        android:textColor="@color/foreground"
+        android:textSize="28px"
+        android:textStyle="bold" />
+
+
 </LinearLayout>

@@ -59,7 +59,6 @@ class SystemStatusBar @JvmOverloads constructor(
     private var tvClock: TextView? = null
     private var tvDate: TextView? = null
     private var itemsRow: LinearLayout? = null
-    private var btnSettings: View? = null
     private var btnDrawer: View? = null
 
     /** 「全部应用」抽屉入口点击（由 LauncherActivity 注入，打开 AppDrawer） */
@@ -116,16 +115,25 @@ class SystemStatusBar @JvmOverloads constructor(
         itemsRow = findViewById(R.id.sb_items)
         btnDrawer = findViewById(R.id.btn_app_drawer)
         btnDrawer?.setOnClickListener { onDrawerClick?.invoke() }
-        btnSettings = findViewById(R.id.btn_system_settings)
-        btnSettings?.setOnClickListener {
+        // 设置入口从右下角齿轮挪到「长按开始按钮」，底栏右侧只保留时间
+        btnDrawer?.setOnLongClickListener {
             try {
                 context.startActivity(
-                    Intent(context, SettingsActivity::class.java)
-                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    Intent(context, SettingsActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 )
             } catch (_: Exception) {
-                // 设置页启动失败时静默（不影响顶栏显示）
             }
+            true
+        }
+        // 设置入口从齿轮挪到「长按开始按钮」：底栏右侧只留时间，视觉更干净
+        btnDrawer?.setOnLongClickListener {
+            try {
+                context.startActivity(
+                    Intent(context, SettingsActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                )
+            } catch (_: Exception) {
+            }
+            true
         }
         buildItems()
         applyTheme()
@@ -191,7 +199,6 @@ class SystemStatusBar @JvmOverloads constructor(
         tvClock?.visibility = v
         tvDate?.visibility = v
         itemsRow?.visibility = v
-        btnSettings?.visibility = v
     }
 
     // ── 车速回调（共享 SpeedSource） ────────────────────
@@ -235,10 +242,11 @@ class SystemStatusBar @JvmOverloads constructor(
                 ITEM_CONN -> {
                     // 连接态只保留图标：开/关与信号强弱用透明度表达
                     val b = bucket(categoryOf(key))
-                    b += addItem("wifi", R.drawable.ic_wifi_off, withText = false)
-                    b += addItem("bluetooth", R.drawable.ic_bluetooth, withText = false)
-                    b += addItem("signal", R.drawable.ic_signal_4, withText = false)
-                    b += addItem("hotspot", R.drawable.ic_hotspot, withText = false)
+                    // 连接图标组内更紧凑（10px），与相邻数值组靠 18px 拉开层次
+                    b += addItem("wifi", R.drawable.ic_wifi_off, withText = false, endMarginPx = 10)
+                    b += addItem("bluetooth", R.drawable.ic_bluetooth, withText = false, endMarginPx = 10)
+                    b += addItem("signal", R.drawable.ic_signal_4, withText = false, endMarginPx = 10)
+                    b += addItem("hotspot", R.drawable.ic_hotspot, withText = false, endMarginPx = 10)
                 }
                 ITEM_SPEED -> {
                     val chip = addItem("speed", R.drawable.ic_speed, withText = true)
@@ -384,9 +392,9 @@ class SystemStatusBar @JvmOverloads constructor(
             AmapNaviListener.lastNaviInfo?.curSpeed != null ||
             AmapNaviListener.lastCruiseInfo?.curSpeed != null
 
-    private fun addItem(key: String, iconRes: Int, withText: Boolean): View {
+    private fun addItem(key: String, iconRes: Int, withText: Boolean, endMarginPx: Int = 18): View {
         val icon = ImageView(context).apply {
-            layoutParams = LinearLayout.LayoutParams(px(24), px(24))
+            layoutParams = LinearLayout.LayoutParams(px(26), px(26))
             scaleType = ImageView.ScaleType.FIT_CENTER
             setImageResource(iconRes)
             // 统一用 tintList：setImageResource 换图后仍保持着色，避免偶发「图标变全白」
@@ -398,7 +406,7 @@ class SystemStatusBar @JvmOverloads constructor(
             gravity = Gravity.CENTER_VERTICAL
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT, px(34)
-            ).apply { marginEnd = px(18) }
+            ).apply { marginEnd = px(endMarginPx) }
             addView(icon)
         }
         var text: TextView? = null

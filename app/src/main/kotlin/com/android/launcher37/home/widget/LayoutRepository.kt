@@ -33,6 +33,9 @@ object LayoutRepository {
 
     /** 内置只读模板名（代码常量，不入库） */
     const val BUILTIN_NAME = "经典布局"
+
+    /** 一次性迁移标记（默认布局切换为无缝排版） */
+    private const val KEY_MIGRATED = "layout_seamless_migrated_v1"
     const val MIN_SIZE = 40
 
     fun file(context: Context): File = File(context.filesDir, FILE)
@@ -41,8 +44,12 @@ object LayoutRepository {
     fun isBuiltIn(name: String): Boolean = name == BUILTIN_NAME
 
     /** 内置模板（单页默认布局；只读，不入库） */
-    fun builtin(screenW: Int, screenH: Int): NamedLayout =
-        NamedLayout(BUILTIN_NAME, defaultLayout(screenW, screenH))
+    fun builtin(screenW: Int, screenH: Int): NamedLayout {
+        val page = defaultLayout(screenW, screenH)
+        // 默认布局是无缝的：让卡片背景/描边在渲染时同步切成直角 + 分栏线
+        UiDensity.fromLayout(page.margin, page.gap)
+        return NamedLayout(BUILTIN_NAME, page)
+    }
 
     // ── 命名布局仓库 ─────────────────────────────────
 
@@ -58,7 +65,9 @@ object LayoutRepository {
     fun load(context: Context, name: String, screenW: Int, screenH: Int): NamedLayout? {
         val l = loadRepo(context).layouts.firstOrNull { it.name == name }
             ?: if (isBuiltIn(name)) return builtin(screenW, screenH) else return null
-        return l.copy(page = normalize(l.page, screenW, screenH))
+        val page = normalize(l.page, screenW, screenH)
+        UiDensity.fromLayout(page.margin, page.gap)
+        return l.copy(page = page)
     }
 
     /** 保存命名布局（经典布局的修改同样写盘；重置用 [delete] 清除） */
@@ -81,6 +90,18 @@ object LayoutRepository {
     }
 
     /** 当前激活布局名；缺失回落第一用户/内置 */
+    /**
+     * 一次性迁移：默认布局改为「无缝紧凑」后，把当前激活布局切到内置模板，
+     * 让用户升级后立刻看到新的默认排版；自定义布局原样保留在列表里可随时切回。
+     */
+    fun migrateToSeamlessDefault(context: Context) {
+        val p = com.android.launcher37.util.Prefs.of(context)
+        if (p.getBoolean(KEY_MIGRATED, false)) return
+        val repo = loadRepo(context)
+        if (repo.active != BUILTIN_NAME) writeRepo(context, repo.copy(active = BUILTIN_NAME))
+        p.edit().putBoolean(KEY_MIGRATED, true).apply()
+    }
+
     fun activeName(context: Context): String {
         val repo = loadRepo(context)
         if (repo.active.isNotBlank()) return repo.active
@@ -158,15 +179,16 @@ object LayoutRepository {
     /** 默认布局：中 VD（默认高德）+ 右音乐卡（左侧应用栏已移除，改由底部状态栏的
      *  「全部应用」图标进入抽屉）。四边 14px 安全边距、卡片间距 12px。 */
     fun defaultLayout(screenW: Int, screenH: Int): HomeLayout {
-        val pad = 12
-        val gap = 8
+        // 默认布局用「无缝紧凑」：不留外边距、卡片之间只有 1px 分栏线
+        val pad = 0
+        val gap = 0
         val contentH = screenH - pad * 2
         // 左侧栏已移除：画布从最左侧边距直接开始
         val leftW = 0
         // 右栏按屏宽收缩：模拟器/车机上报的宽度可能不是 1280（横竖屏判定不一致），
         // 这里保证三栏在任何横屏宽度下都有正值可用，不产生负宽/重叠
         val rightW = minOf(316, (screenW * 0.26f).toInt().coerceAtLeast(220))
-        // 仅剩 VD 与音乐卡两张卡：中间宽度 = 屏宽 - 两侧边距 - 右栏 - 一个卡间距
+        // 仅剩 VD 与音乐卡两栏：中间宽度 = 屏宽 - 右栏（无缝时没有边距和间距）
         val midW = (screenW - pad * 2 - rightW - gap).coerceAtLeast(240)
         val nextId = intArrayOf(1)
         fun spec(type: String, x: Int, y: Int, w: Int, h: Int, cfg: Map<String, String> = emptyMap()) =

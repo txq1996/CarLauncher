@@ -151,12 +151,26 @@ abstract class WidgetView(
     /** 内容绑定实现（子类在构造完成后一次性绑定） */
     protected abstract fun onBind()
 
-    /** 卡片底：18px 圆角 surface + 1px 描边；withCard=false 时清除（VDWidget 无卡底） */
+    /**
+     * 卡片底：圆角 surface + 1px 描边；withCard=false 时清除（VdWidget 无卡底）。
+     *
+     * 无缝模式（默认布局：margin=0、gap=0）下卡片不描边、不圆角，
+     * 只在右侧画 1px 分隔线，形成"整块面板被竖线切成几栏"的效果。
+     */
     protected fun setCardBackground(withCard: Boolean) {
-        background = if (withCard) GradientDrawable().apply {
+        background = if (!withCard) null else if (UiDensity.seamless) {
+            GradientDrawable().apply {
+                cornerRadius = 0f
+                setColor(resources.getColor(R.color.surface, context.theme))
+            }
+        } else GradientDrawable().apply {
             cornerRadius = 14f
             setColor(resources.getColor(R.color.surface, context.theme))
             setStroke(1, resources.getColor(R.color.divider, context.theme))
+        }
+        // 无缝模式额外用 foreground 画右侧 1px 分栏线（卡片背景本身不支持单边描边）
+        foreground = if (withCard && UiDensity.seamless) {
+            context.getDrawable(R.drawable.bg_card_divider_right)
         } else null
     }
 

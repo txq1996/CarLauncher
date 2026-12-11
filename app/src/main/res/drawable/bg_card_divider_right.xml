@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 无缝布局的分栏线：贴在卡片右侧的 1px 竖线（作为 View.foreground 使用） -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:width="1px" android:gravity="end">
+        <shape android:shape="rectangle">
+            <solid android:color="@color/divider" />
+        </shape>
+    </item>
+</layer-list>

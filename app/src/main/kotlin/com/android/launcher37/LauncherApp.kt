@@ -41,6 +41,8 @@ class LauncherApp : Application() {
         MediaHub.attach(this)
         // 布局仓库预热：把 layouts.json 的读取提前到后台线程，主线程首帧
         // （PageHost.install → activeName/loadActive）直接命中内存快照，不做磁盘 IO
+        // 默认布局已改为无缝紧凑：一次性把激活布局切到内置模板（自定义布局仍保留）
+        LayoutRepository.migrateToSeamlessDefault(this)
         LayoutRepository.prewarm(this)
     }
 }
