@@ -31,8 +31,13 @@ object NaviMini {
         /** 倒计时秒（-1 = 无） */
         val lightCountdown: Int = -1,
         /** 前方剩余红绿灯数（-1 = 未知） */
-        val remainLights: Int = -1
-    )
+        val remainLights: Int = -1,
+        /** 巡航多灯：按由近到远排列，>1 时底栏并排显示多个倒计时 */
+        val lights: List<Light> = emptyList()
+    ) {
+        /** 单个路口灯态（与高德 TrafficLightInfo 解耦，只留渲染需要的两字段） */
+        data class Light(val status: Int, val countdown: Int)
+    }
 
     interface Listener {
         fun onMiniState(state: State)
@@ -94,13 +99,26 @@ object NaviMini {
             touch(
                 state.copy(
                     lightStatus = info.status,
-                    lightCountdown = if (info.countdown > 0) info.countdown else -1
+                    lightCountdown = if (info.countdown > 0) info.countdown else -1,
+                    lights = emptyList()
+                )
+            )
+        }
+
+        override fun onTrafficLights(lights: List<AmapNaviListener.TrafficLightInfo>) {
+            val dots = lights.filter { it.countdown > 0 }
+                .map { State.Light(it.status, it.countdown) }
+            touch(
+                state.copy(
+                    lightStatus = lights.firstOrNull()?.status ?: state.lightStatus,
+                    lightCountdown = dots.firstOrNull()?.countdown ?: state.lightCountdown,
+                    lights = if (dots.size > 1) dots else emptyList()
                 )
             )
         }
 
         override fun onTrafficLightHidden() {
-            touch(state.copy(lightStatus = 0, lightCountdown = -1))
+            touch(state.copy(lightStatus = 0, lightCountdown = -1, lights = emptyList()))
         }
 
         override fun onNavigationEnded() {

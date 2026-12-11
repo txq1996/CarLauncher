@@ -347,7 +347,8 @@ class SystemStatusBar @JvmOverloads constructor(
 
     private fun renderNavi(s: NaviMini.State) {
         val chip = naviChip ?: return
-        val hasLights = s.lightCountdown >= 0 || s.remainLights >= 0
+        val multi = s.lights.size > 1
+        val hasLights = multi || s.lightCountdown >= 0 || s.remainLights >= 0
         if (!s.active && !hasLights) {
             chip.visibility = View.GONE
             return
@@ -371,6 +372,15 @@ class SystemStatusBar @JvmOverloads constructor(
             setTextColor(themed.getColor(R.color.foreground))
         }
 
+        if (multi) {
+            // 多灯：`● 32s  ● 12s  ● 45s`，圆点作为字符分段着色（最多 3 个，超出加 "+N"）
+            naviDot?.visibility = View.GONE
+            naviSec?.apply {
+                visibility = View.VISIBLE
+                text = multiLights(s.lights)
+            }
+            return
+        }
         if (hasLights) {
             val color = when {
                 s.lightCountdown < 0 -> themed.getColor(R.color.foreground_tertiary)
@@ -391,6 +401,27 @@ class SystemStatusBar @JvmOverloads constructor(
             naviDot?.visibility = View.GONE
             naviSec?.visibility = View.GONE
         }
+    }
+
+    /** 多灯倒计时：分段着色的 `● Ns`，最多 3 个 + "+N" 溢出提示 */
+    private fun multiLights(lights: List<NaviMini.State.Light>): CharSequence {
+        val sb = android.text.SpannableStringBuilder()
+        lights.take(3).forEachIndexed { i, l ->
+            if (i > 0) sb.append("  ")
+            val color = when (l.status) {
+                1 -> themed.getColor(R.color.navi_light_red)
+                4 -> themed.getColor(R.color.navi_light_green)
+                else -> themed.getColor(R.color.navi_light_yellow)
+            }
+            val start = sb.length
+            sb.append("● ${l.countdown}s")
+            sb.setSpan(
+                android.text.style.ForegroundColorSpan(color),
+                start, sb.length, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
+            )
+        }
+        if (lights.size > 3) sb.append("  +${lights.size - 3}")
+        return sb
     }
 
     private fun formatNaviDist(meters: Int): String = when {

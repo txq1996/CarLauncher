@@ -85,6 +85,8 @@ class SpeedWidget(activity: Activity, spec: WidgetSpec) : WidgetView(activity, s
     private var mRemainLights: Int = -1
     /** 是否超速（腾讯 2002 rg_on_over_speed） */
     private var mOverSpeed: Boolean = false
+    /** 巡航多灯（高德 lightsData，>1 时走多灯渲染） */
+    private var mLightList: List<AmapNaviListener.TrafficLightInfo> = emptyList()
 
     // ── 导航面板状态（原 NaviPanelDelegate） ────────────
     private var mLastStructureSig: String? = null
@@ -330,6 +332,10 @@ class SpeedWidget(activity: Activity, spec: WidgetSpec) : WidgetView(activity, s
      */
     private fun updateTrafficChip() {
         if (!::mTrafficChip.isInitialized) return
+        if (mLightList.size > 1) {
+            renderMultiLights()
+            return
+        }
         val hasCountdown = mLightCountdown >= 0
         val hasCount = mRemainLights >= 0
         if (!hasCountdown && !hasCount) {
@@ -362,6 +368,33 @@ class SpeedWidget(activity: Activity, spec: WidgetSpec) : WidgetView(activity, s
         mTrafficDot.backgroundTintList = android.content.res.ColorStateList.valueOf(
             if (hasCountdown) color else activity.getColor(R.color.foreground_tertiary)
         )
+    }
+
+    /**
+     * 多灯渲染：`● 32s   ● 12s   ● 45s`（最多 3 个，避免胶囊超宽）。
+     * 圆点直接当作文字画，靠 [android.text.style.ForegroundColorSpan] 分段上色，
+     * 这样不必为每个灯新建 View，胶囊宽度也能随灯数自适应。
+     */
+    private fun renderMultiLights() {
+        mTrafficChip.visibility = View.VISIBLE
+        mTrafficDot.visibility = View.GONE
+        val sb = android.text.SpannableStringBuilder()
+        mLightList.take(3).forEachIndexed { i, light ->
+            if (i > 0) sb.append("   ")
+            val color = when (light.status) {
+                1 -> activity.getColor(R.color.navi_light_red)
+                4 -> activity.getColor(R.color.navi_light_green)
+                else -> activity.getColor(R.color.navi_light_yellow)
+            }
+            val start = sb.length
+            sb.append("● ${light.countdown}s")
+            sb.setSpan(
+                android.text.style.ForegroundColorSpan(color),
+                start, sb.length,
+                android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
+            )
+        }
+        mTvTrafficSec.text = sb
     }
 
     /** 灯态清零：仅清倒计时，保留腾讯的灯数（两者来源不同生命周期） */
@@ -445,12 +478,24 @@ class SpeedWidget(activity: Activity, spec: WidgetSpec) : WidgetView(activity, s
 
     override fun onTrafficLight(info: AmapNaviListener.TrafficLightInfo) {
         // 高德是唯一的「颜色 + 秒级倒计时」来源：状态变化立即刷新胶囊
+        mLightList = emptyList()
         mLightStatus = info.status
         mLightCountdown = if (info.countdown > 0) info.countdown else -1
         updateTrafficChip()
     }
 
+    override fun onTrafficLights(lights: List<AmapNaviListener.TrafficLightInfo>) {
+        mLightList = lights
+        // 多灯信息更完整：灯色/秒数都以列表为准，单灯态同步成第一个，供状态栏兜底
+        lights.firstOrNull()?.let {
+            mLightStatus = it.status
+            mLightCountdown = it.countdown
+        }
+        updateTrafficChip()
+    }
+
     override fun onTrafficLightHidden() {
+        mLightList = emptyList()
         clearLightCountdown()
     }
 

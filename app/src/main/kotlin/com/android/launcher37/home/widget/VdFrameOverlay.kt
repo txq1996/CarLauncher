@@ -24,8 +24,9 @@ class VdFrameOverlay @JvmOverloads constructor(
     attrs: AttributeSet? = null
 ) : View(context, attrs) {
 
-    /** 与 WidgetView.setCardBackground / bg_pip_frame 保持一致：18px 圆角 */
-    private val corner = 14f
+    /** 与 WidgetView.setCardBackground 保持一致：卡片模式 14px 圆角；无缝模式直角 */
+    private val corner: Float
+        get() = if (UiDensity.seamless) 0f else 14f
 
     private val rect = RectF()
     private val maskPath = Path()
@@ -51,6 +52,15 @@ class VdFrameOverlay @JvmOverloads constructor(
         paint.style = Paint.Style.FILL
         paint.color = context.getColor(R.color.background)
         canvas.drawPath(maskPath, paint)
+
+        // 无缝模式（默认布局）：直角、无描边、无内阴影，只在右侧画 1px 分栏线，
+        // 与其它卡片的 bg_card_divider_right 完全一致
+        if (UiDensity.seamless) {
+            paint.style = Paint.Style.FILL
+            paint.color = context.getColor(R.color.divider)
+            canvas.drawRect(w - 1f, 0f, w, h, paint)
+            return
+        }
 
         // 2) 内侧一像素极淡暗线：画面明暗不定，纯靠 1px 浅色描边在白色地图上几乎看不出边界，
         //    所以贴边再压一道淡暗线（再外扩 1px 收尾，避免出现生硬的双线）

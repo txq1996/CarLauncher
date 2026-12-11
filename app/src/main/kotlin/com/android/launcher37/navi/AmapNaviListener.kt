@@ -167,6 +167,9 @@ object AmapNaviListener {
         fun onTrafficLight(info: TrafficLightInfo) {}
         /** 【预留未接线】[lightsDataJson] = 巡航多灯的原始 JSON 字符串（可能为 null），当前无下游覆写 */
         fun onCruiseTrafficLights(lightsDataJson: String?) {}
+
+        /** 巡航多灯（一次多个路口/方向的灯，按顺序由近到远）；单灯仍走 onTrafficLight */
+        fun onTrafficLights(lights: List<TrafficLightInfo>) {}
         /** 【预留未接线】TMC 路况 JSON，当前无下游覆写 */
         fun onTmcData(tmcJson: String?) {}
         /** 【预留未接线】车道线 JSON，当前无下游覆写 */
@@ -189,7 +192,12 @@ object AmapNaviListener {
     @Volatile @JvmField var lastNaviInfo: NaviInfo? = null // 【部分已用】见NaviInfo各字段标注
     @Volatile @JvmField var lastCruiseInfo: CruiseInfo? = null // 【已用】巡航全量
     @Volatile @JvmField var lastTrafficLight: TrafficLightInfo? = null // 【已用】单灯
-    /** 60073 lightsData 原始JSON（巡航多灯）【未用】已缓存未上UI，可渲染多灯列表 */
+    /** 60073 lightsData 解析后的多灯列表（巡航时一次给多个灯，导航时为空） */
+    @Volatile
+    var lastTrafficLights: List<TrafficLightInfo> = emptyList()
+        private set
+
+    /** 60073 lightsData 原始JSON（调试用） */
     @Volatile @JvmField var lastCruiseTrafficLights: String? = null
     @Volatile @JvmField var lastTmcJson: String? = null // 【未用】EXTRA_TMC_SEGMENT 未上UI
     @Volatile @JvmField var lastLaneJson: String? = null // 【未用】EXTRA_DRIVE_WAY 未上UI
@@ -331,14 +339,46 @@ object AmapNaviListener {
             return
         }
         lastTrafficLight = TrafficLightInfo(status, dir, countdown)
+        val multi = parseTrafficLights(lightsData)
+        lastTrafficLights = if (multi.size > 1) multi else emptyList()
         if (!lightsData.isNullOrEmpty()) {
             lastCruiseTrafficLights = lightsData
             postNotify { it.onCruiseTrafficLights(lightsData) }
+        }
+        // 多灯优先走列表回调；单灯仍走原来的 onTrafficLight
+        if (lastTrafficLights.isNotEmpty()) {
+            postNotify { it.onTrafficLights(lastTrafficLights) }
         } else {
             postNotify { it.onTrafficLight(lastTrafficLight!!) }
         }
         // 仅在收到有效灯色数据时刷新过期基点
         scheduleTrafficLightStaleCheck()
+    }
+
+    /**
+     * 解析 `lightsData`（JSONArray，巡航时一次给多个灯）。
+     *
+     * 高德未公开字段文档，这里按实测常见的两套命名做兼容取值：
+     * `trafficLightStatus/status`、`redLightCountDownSeconds/countdown`、`dir`、`distance`。
+     * 解析失败或字段缺失时返回空表，界面自动退回单灯渲染。
+     */
+    private fun parseTrafficLights(json: String?): List<TrafficLightInfo> {
+        if (json.isNullOrBlank()) return emptyList()
+        return try {
+            val arr = org.json.JSONArray(json)
+            val out = ArrayList<TrafficLightInfo>(arr.length())
+            for (i in 0 until arr.length()) {
+                val o = arr.optJSONObject(i) ?: continue
+                val st = o.optInt("trafficLightStatus", o.optInt("status", 0))
+                val cd = o.optInt("redLightCountDownSeconds", o.optInt("countdown", 0))
+                if (st <= 0 && cd <= 0) continue
+                out.add(TrafficLightInfo(st, o.optInt("dir", 4), cd))
+            }
+            out
+        } catch (e: Exception) {
+            Log.w(TAG, "lightsData parse failed: ${e.message} raw=${json.take(160)}")
+            emptyList()
+        }
     }
 
     /** 红绿灯过期回收：TRAFFIC_LIGHT_STALE_MS 内未刷新即视为隐藏。 */
@@ -449,6 +489,7 @@ object AmapNaviListener {
         mTrafficLightLastUpdate = 0
         mHandler.removeCallbacks(mTrafficLightStale)
         lastTrafficLight = null
+        lastTrafficLights = emptyList()
         lastCruiseTrafficLights = null
     }
 
