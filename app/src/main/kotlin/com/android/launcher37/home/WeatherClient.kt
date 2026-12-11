@@ -10,12 +10,18 @@ import java.util.concurrent.CopyOnWriteArrayList
  * 1. `ip-api.com/json` 取城市名与经纬度（走网络定位，不申请定位权限）；
  * 2. `api.open-meteo.com` 用经纬度取当前气温与天气码。
  *
- * 30 分钟刷新一次；失败保留上一次结果并静默（车机弱网时不能让底栏闪成"--"）。
+ * 位置来源（**不申请定位权限**）：
+ * 1. 地图广播里的道路/POI 名（高德 10001、腾讯 2002）→ 提取 "XX市/XX州" 作为城市；
+ * 2. 城市取不到时用设置里的「天气城市」（Prefs.weather_city）。
+ *
+ * 刷新策略：**只在城市变化时刷新**（地图跨城 / 用户改设置），不做时间轮询。
+ * 失败保留上一次结果并静默（弱网时不能让底栏闪成"--"）。
  */
 object WeatherClient {
 
     private const val TAG = "WeatherClient"
-    private const val REFRESH_MS = 30 * 60 * 1000L
+    /** 位移超过该距离才重新取天气（市内短途不必反复请求） */
+    private const val MIN_MOVE_M = 2000f
 
     data class Weather(
         val city: String? = null,
@@ -44,27 +50,69 @@ object WeatherClient {
         listeners.remove(l)
     }
 
-    fun start() {
+    private var lastLat: Double = Double.NaN
+    private var lastLon: Double = Double.NaN
+
+    /** 当前城市（地图优先，设置兜底） */
+    @Volatile
+    var city: String? = null
+        private set
+
+    fun start(context: android.content.Context) {
         if (started) return
         started = true
-        refresh()
+        appContext = context.applicationContext
+        // 地图道路/城市变化 → 重新取一次天气
+        com.android.launcher37.navi.NaviMini.addListener(mapWatcher)
+        onCityChanged(resolveCity(null))
     }
 
-    private fun refresh() {
+    private var appContext: android.content.Context? = null
+
+    /** 地图广播里带 "XX市/XX州" 时优先用它，否则回落到设置城市 */
+    private val mapWatcher = object : com.android.launcher37.navi.NaviMini.Listener {
+        override fun onMiniState(state: com.android.launcher37.navi.NaviMini.State) {
+            onCityChanged(resolveCity(state.road))
+        }
+    }
+
+    private fun resolveCity(road: String?): String? {
+        road?.let {
+            val m = Regex("([\u4e00-\u9fa5]{2,4}[市州])").find(it)
+            if (m != null) return m.groupValues[1]
+        }
+        val ctx = appContext ?: return null
+        return com.android.launcher37.util.Prefs.of(ctx)
+            .getString(KEY_CITY, null)?.takeIf { it.isNotBlank() }
+    }
+
+    private fun onCityChanged(next: String?) {
+        if (next == null || next == city) return
+        city = next
+        refreshByCity(next)
+    }
+
+    /** 设置项：天气城市（地图给不出城市时使用） */
+    const val KEY_CITY = "weather_city"
+
+    /** 城市名 → 经纬度（open-meteo geocoding，https、免 Key）→ 天气 */
+    private fun refreshByCity(name: String) {
         Thread {
             try {
-                val geo = locate()
-                val city = geo?.first
-                val lat = geo?.second
-                val lon = geo?.third
+                val g = getText(
+                    "https://geocoding-api.open-meteo.com/v1/search?name=" +
+                        java.net.URLEncoder.encode(name, "UTF-8") + "&count=1&language=zh&format=json"
+                )
+                val lat = field(g, "latitude")
+                val lon = field(g, "longitude")
                 if (lat != null && lon != null) {
-                    val meteo = getText(
-                        "https://api.open-meteo.com/v1/forecast?latitude=$lat&longitude=$lon" +
-                            "&current=temperature_2m,weather_code&timezone=auto"
-                    )
-                    val temp = field(meteo, "temperature_2m")?.toDoubleOrNull()?.toInt()
-                    val code = field(meteo, "weather_code")?.toIntOrNull() ?: -1
-                    if (temp != null) publish(Weather(city, temp, code))
+                val meteo = getText(
+                    "https://api.open-meteo.com/v1/forecast?latitude=$lat&longitude=$lon" +
+                        "&current=temperature_2m,weather_code&timezone=auto"
+                )
+                val temp = field(meteo, "temperature_2m")?.toDoubleOrNull()?.toInt()
+                val code = field(meteo, "weather_code")?.toIntOrNull() ?: -1
+                if (temp != null) publish(Weather(name, temp, code))
                 }
             } catch (e: Exception) {
                 Log.w(TAG, "refresh failed: ${e.message}")
@@ -72,13 +120,42 @@ object WeatherClient {
         }.apply { isDaemon = true }.start()
     }
 
+    /** 位置变化触发的刷新；[city] 为空时沿用上一次的城市名 */
+    private fun refresh(lat: Double, lon: Double, city: String?) {
+        Thread {
+            try {
+                val meteo = getText(
+                    "https://api.open-meteo.com/v1/forecast?latitude=$lat&longitude=$lon" +
+                        "&current=temperature_2m,weather_code&timezone=auto"
+                )
+                val temp = field(meteo, "temperature_2m")?.toDoubleOrNull()?.toInt()
+                val code = field(meteo, "weather_code")?.toIntOrNull() ?: -1
+                if (temp != null) publish(Weather(city ?: current.city, temp, code))
+            } catch (e: Exception) {
+                Log.w(TAG, "refresh failed: ${e.message}")
+            }
+        }.apply { isDaemon = true }.start()
+    }
+
+    /** 无定位能力时的一次性 IP 兜底（不轮询） */
+    private fun refreshByIp() {
+        Thread {
+            try {
+                val geo = locate()
+                if (geo != null) {
+                    lastLat = geo.second.toDoubleOrNull() ?: lastLat
+                    lastLon = geo.third.toDoubleOrNull() ?: lastLon
+                    refresh(geo.second.toDouble(), geo.third.toDouble(), geo.first)
+                }
+            } catch (e: Exception) {
+                Log.w(TAG, "ip fallback failed: ${e.message}")
+            }
+        }.apply { isDaemon = true }.start()
+    }
+
     private fun publish(w: Weather) {
         current = w
         for (l in listeners) l.onWeather(w)
-        // 单次刷新后，按间隔再排一次
-        android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
-            if (started) refresh()
-        }, REFRESH_MS)
     }
 
     /**

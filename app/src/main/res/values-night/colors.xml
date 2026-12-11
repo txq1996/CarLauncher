@@ -25,6 +25,9 @@
 	<!-- 三级内容：弱辅助信息、次要提示、低优先级文字 -->
 	<color name="foreground_tertiary">#8B99A8</color>
 
+	<!-- 开始按钮底：中性深灰（夜间不发光） -->
+	<color name="start_button">#222A33</color>
+
 	<!-- 结构边界：分割线、边框、描边 -->
 	<!-- 夜间红绿灯：降低饱和度与亮度，避免黑底上刺眼 -->
 	<color name="navi_light_red">#EF8A80</color>

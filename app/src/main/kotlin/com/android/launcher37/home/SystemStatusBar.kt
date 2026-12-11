@@ -12,6 +12,7 @@ import com.android.launcher37.navi.SpeedSource
 import com.android.launcher37.util.MainThread
 import com.android.launcher37.util.Prefs
 import com.android.launcher37.util.SharedExecutor
+import com.android.launcher37.util.ThemeMode
 
 import android.bluetooth.BluetoothManager
 import android.content.Context
@@ -71,6 +72,9 @@ class SystemStatusBar @JvmOverloads constructor(
     private var naviDist: TextView? = null
     private var naviDot: View? = null
     private var naviSec: TextView? = null
+
+    /** 取色上下文：按主题模式包一层夜位，避免 Activity 资源漂移时读到反向配色 */
+    private var themed: Context = context
 
     private val items = LinkedHashMap<String, Item>()
     private val prefs = Prefs.of(context)
@@ -136,6 +140,7 @@ class SystemStatusBar @JvmOverloads constructor(
             }
             true
         }
+        themed = ThemeMode.wrap(context)
         buildItems()
         applyTheme()
         refreshClock()
@@ -179,6 +184,7 @@ class SystemStatusBar @JvmOverloads constructor(
         val sig = configSignature()
         if (sig == configSig) return
         configSig = sig
+        themed = ThemeMode.wrap(context)
         buildItems()
         applyTheme()
         lastConnCheck = 0L
@@ -355,22 +361,22 @@ class SystemStatusBar @JvmOverloads constructor(
                 setImageResource(iconRes)
                 // 与其它状态栏图标同样用次级色：导航箭头本是白色位图，染成 foreground
                 // 会在夜间变成刺眼的纯白、日间比别的图标更黑，视觉上不统一
-                imageTintList = ColorStateList.valueOf(context.getColor(R.color.foreground_secondary))
+                imageTintList = ColorStateList.valueOf(themed.getColor(R.color.foreground_secondary))
             } else {
                 visibility = View.GONE
             }
         }
         naviDist?.apply {
             text = formatNaviDist(s.distMeters)
-            setTextColor(context.getColor(R.color.foreground))
+            setTextColor(themed.getColor(R.color.foreground))
         }
 
         if (hasLights) {
             val color = when {
-                s.lightCountdown < 0 -> context.getColor(R.color.foreground_tertiary)
-                s.lightStatus == 1 -> context.getColor(R.color.navi_light_red)
-                s.lightStatus == 4 -> context.getColor(R.color.navi_light_green)
-                else -> context.getColor(R.color.navi_light_yellow)
+                s.lightCountdown < 0 -> themed.getColor(R.color.foreground_tertiary)
+                s.lightStatus == 1 -> themed.getColor(R.color.navi_light_red)
+                s.lightStatus == 4 -> themed.getColor(R.color.navi_light_green)
+                else -> themed.getColor(R.color.navi_light_yellow)
             }
             naviDot?.apply {
                 visibility = View.VISIBLE
@@ -429,7 +435,7 @@ class SystemStatusBar @JvmOverloads constructor(
             scaleType = ImageView.ScaleType.FIT_CENTER
             setImageResource(iconRes)
             // 统一用 tintList：setImageResource 换图后仍保持着色，避免偶发「图标变全白」
-            imageTintList = ColorStateList.valueOf(context.getColor(R.color.foreground_secondary))
+            imageTintList = ColorStateList.valueOf(themed.getColor(R.color.foreground_secondary))
         }
         // 所有条目统一 24px 行高 + 垂直居中，图标与文字共用同一中线
         val chip = LinearLayout(context).apply {
@@ -477,12 +483,17 @@ class SystemStatusBar @JvmOverloads constructor(
 
     /** 日/夜切换：重取全部颜色（顶栏只在 uiMode 变化时调用） */
     fun applyTheme() {
+        // 关键：先按「设置里的日/夜」重置取色上下文。
+        // 首帧 merged configuration 会把 Activity 资源夜位改成系统值，此时 context.getColor
+        // 会读到反向配色——日间模式出现白字就是这个原因。
+        ThemeMode.reassert(context)
+        themed = ThemeMode.wrap(context)
         // 导航摘要的文字/圆点是运行时着色，主题变更后需重绘一次
         renderNavi(NaviMini.state)
-        tvClock?.setTextColor(context.getColor(R.color.foreground))
-        tvDate?.setTextColor(context.getColor(R.color.foreground_secondary))
-        val iconColor = context.getColor(R.color.foreground_secondary)
-        val textColor = context.getColor(R.color.foreground)
+        tvClock?.setTextColor(themed.getColor(R.color.foreground))
+        tvDate?.setTextColor(themed.getColor(R.color.foreground_secondary))
+        val iconColor = themed.getColor(R.color.foreground_secondary)
+        val textColor = themed.getColor(R.color.foreground)
         for ((_, item) in items) {
             item.icon.imageTintList = ColorStateList.valueOf(iconColor)
             item.text?.setTextColor(textColor)
