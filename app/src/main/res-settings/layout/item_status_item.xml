@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  设置-通用-状态栏内容 单行：上移/下移 + 图标 + 名称 + 显示勾选
+  与 item_app_order_row（应用排序）区分：图标为单色 glyph（不做色块），行高更紧凑但留足点击区域。
+-->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="60px"
+    android:layout_marginTop="8px"
+    android:background="@drawable/bg_app_order_row"
+    android:gravity="center_vertical"
+    android:orientation="horizontal"
+    android:paddingStart="10px"
+    android:paddingEnd="14px">
+
+    <ImageView
+        android:id="@+id/btn_move_up"
+        android:layout_width="32px"
+        android:layout_height="32px"
+        android:background="@drawable/bg_icon_btn"
+        android:contentDescription="上移"
+        android:padding="8px"
+        android:src="@drawable/ic_chevron_up"
+        android:tint="@color/foreground_secondary" />
+
+    <ImageView
+        android:id="@+id/btn_move_down"
+        android:layout_width="32px"
+        android:layout_height="32px"
+        android:layout_marginStart="2px"
+        android:background="@drawable/bg_icon_btn"
+        android:contentDescription="下移"
+        android:padding="8px"
+        android:src="@drawable/ic_chevron_down"
+        android:tint="@color/foreground_secondary" />
+
+    <ImageView
+        android:id="@+id/item_icon"
+        android:layout_width="22px"
+        android:layout_height="22px"
+        android:layout_marginStart="14px"
+        android:contentDescription="@null"
+        android:scaleType="fitCenter"
+        android:tint="@color/foreground_secondary" />
+
+    <TextView
+        android:id="@+id/item_label"
+        android:layout_width="0px"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="10px"
+        android:layout_weight="1"
+        android:ellipsize="end"
+        android:includeFontPadding="false"
+        android:maxLines="1"
+        android:textColor="@color/foreground"
+        android:textSize="19px" />
+
+    <TextView
+        android:id="@+id/visibility_label"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginEnd="6px"
+        android:text="显示"
+        android:textColor="@color/foreground_tertiary"
+        android:textSize="14px" />
+
+    <CheckBox
+        android:id="@+id/item_check"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:button="@drawable/checkbox_px"
+        android:minWidth="0px"
+        android:minHeight="0px"
+        android:paddingStart="2px"
+        android:paddingEnd="0px" />
+</LinearLayout>

@@ -31,6 +31,7 @@ import android.widget.LinearLayout
 import android.widget.SeekBar
 import android.widget.TextView
 import android.widget.Toast
+import com.android.launcher37.home.SystemStatusBar
 import com.android.launcher37.home.widget.HomeLayout
 import com.android.launcher37.home.widget.LayoutRepository
 import com.android.launcher37.home.widget.NamedLayout
@@ -744,6 +745,7 @@ class SettingsActivity : Activity() {
     private fun bindGeneralTab() {
         bindCheck(R.id.cb_home_direct_drawer, KEY_HOME_DIRECT_APP_DRAWER)
         bindThemeMode()
+        rebuildStatusRows()
         val box = findViewById<LinearLayout>(R.id.box_general_seeks)
         // 默认 250：与 VdWidget.startDelayMs / MapPipHost.launchDelayMs 的读取方缺省一致
         bindSeek(box, "桌面拉起延迟", KEY_PIP_START_DELAY, 250, 0, 1000, unit = "毫秒", step = 10)
@@ -785,6 +787,96 @@ class SettingsActivity : Activity() {
         })
         mUpdater = updater
         btn.setOnClickListener { updater.checkManually() }
+    }
+
+    // ── 状态栏内容管理（显隐 + 右侧信息顺序） ─────────────────
+
+    /** 当前右侧项目顺序（补齐新键、过滤未知键） */
+    private fun statusOrder(): MutableList<String> {
+        val saved = prefs().getString(SystemStatusBar.KEY_ORDER, SystemStatusBar.DEFAULT_ORDER)
+            ?: SystemStatusBar.DEFAULT_ORDER
+        val out = saved.split(",").map { it.trim() }
+            .filter { it in SystemStatusBar.ORDERABLE }.toMutableList()
+        for (k in SystemStatusBar.ORDERABLE) if (k !in out) out.add(k)
+        return out
+    }
+
+    private fun saveStatusOrder(order: List<String>) {
+        prefs().edit()
+            .putString(SystemStatusBar.KEY_ORDER, order.joinToString(","))
+            .apply()
+    }
+
+    /** 重建状态栏内容列表：日期固定左侧（仅显隐），其余可勾选 + 上下移 */
+    private fun rebuildStatusRows() {
+        val box = findViewById<LinearLayout>(R.id.box_status_items) ?: return
+        box.removeAllViews()
+        box.addView(statusRow(SystemStatusBar.ITEM_DATE, index = -1, order = null))
+        val order = statusOrder()
+        for ((index, key) in order.withIndex()) {
+            box.addView(statusRow(key, index = index, order = order))
+        }
+    }
+
+    /**
+     * 单行：上移/下移 + 图标 + 名称 + 显示勾选。
+     * @param index 右侧顺序下标；-1 表示固定项（日期），箭头占位但不响应
+     */
+    private fun statusRow(key: String, index: Int, order: MutableList<String>?): View {
+        val box = findViewById<LinearLayout>(R.id.box_status_items)
+        val v = layoutInflater.inflate(R.layout.item_status_item, box, false)
+        val iconRes = SystemStatusBar.ICONS[key] ?: R.drawable.ic_gear
+        val icon = v.findViewById<android.widget.ImageView>(R.id.item_icon)
+        icon.setImageResource(iconRes)
+        val label = v.findViewById<TextView>(R.id.item_label)
+        label.text = SystemStatusBar.LABELS[key] ?: key
+        v.findViewById<TextView>(R.id.visibility_label).text = "显示"
+
+        val check = v.findViewById<CheckBox>(R.id.item_check)
+        check.setOnCheckedChangeListener(null)
+        check.isChecked = prefs().getBoolean(SystemStatusBar.KEY_SHOW_PREFIX + key, true)
+
+        // 未勾选的行整体降透明，一眼区分「不显示」
+        val applyDim = {
+            val a = if (check.isChecked) 1f else 0.45f
+            icon.alpha = a
+            label.alpha = a
+        }
+        applyDim()
+        check.setOnCheckedChangeListener { _, checked ->
+            prefs().edit()
+                .putBoolean(SystemStatusBar.KEY_SHOW_PREFIX + key, checked)
+                .apply()
+            applyDim()
+        }
+        // 整行点击 = 切换显隐（点箭头不触发）
+        v.setOnClickListener { check.isChecked = !check.isChecked }
+
+        val up = v.findViewById<View>(R.id.btn_move_up)
+        val down = v.findViewById<View>(R.id.btn_move_down)
+        if (index < 0 || order == null) {
+            // 固定项：日期始终在时钟旁，不参与排序（占位保留，保证图标纵向对齐）
+            up.visibility = View.INVISIBLE
+            down.visibility = View.INVISIBLE
+        } else {
+            val canUp = index > 0
+            val canDown = index < order.size - 1
+            up.alpha = if (canUp) 1f else 0.3f
+            down.alpha = if (canDown) 1f else 0.3f
+            up.setOnClickListener {
+                if (!canUp) return@setOnClickListener
+                order.add(index - 1, order.removeAt(index))
+                saveStatusOrder(order)
+                rebuildStatusRows()
+            }
+            down.setOnClickListener {
+                if (!canDown) return@setOnClickListener
+                order.add(index + 1, order.removeAt(index))
+                saveStatusOrder(order)
+                rebuildStatusRows()
+            }
+        }
+        return v
     }
 
     /**

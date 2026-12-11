@@ -243,10 +243,35 @@
                         </LinearLayout>
                     </LinearLayout>
 
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="18px"
+                        android:includeFontPadding="false"
+                        android:text="状态栏内容"
+                        android:textColor="@color/foreground"
+                        android:textSize="22px"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4px"
+                        android:text="勾选要在顶栏显示的项目；右侧信息可用箭头调整顺序，关闭设置后生效"
+                        android:textColor="@color/foreground_tertiary"
+                        android:textSize="14px" />
+
+                    <LinearLayout
+                        android:id="@+id/box_status_items"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical" />
+
                     <LinearLayout
                         android:id="@+id/box_general_seeks"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
+                        android:layout_marginTop="6px"
                         android:orientation="vertical" />
 
                     <LinearLayout style="@style/CheckRow">

@@ -130,12 +130,6 @@ internal object DrawerActions {
             text = "全部应用"
             setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, drawerTitleSizePx(c).toFloat())
         }
-        val tvStats = content.findViewById<TextView>(R.id.tv_drawer_stats)
-        tvStats.visibility = View.VISIBLE
-        tvStats.setTextSize(
-            android.util.TypedValue.COMPLEX_UNIT_PX, (drawerLabelSizePx(c) * 0.9f).toFloat()
-        )
-        DrawerStats.start(c, tvStats, alive)
         content.findViewById<View>(R.id.btn_drawer_close).setOnClickListener { onDismiss() }
         val grid = content.findViewById<GridView>(R.id.drawer_grid)
         grid.onItemClickListener = AdapterView.OnItemClickListener { _, view, _, _ ->

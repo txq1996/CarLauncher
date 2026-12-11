@@ -301,6 +301,8 @@ class LauncherActivity : Activity() {
         // 之后回调，夜位漂移时改回并按 onConfigurationChanged 同套逻辑刷新。
         // 同时重申系统栏隐藏：切前台 / 下拉通知后系统可能把状态栏重新放出来。
         SystemBars.hide(this)
+        // 设置页可能改过「状态栏内容」（顺序 / 显隐）：回到桌面且配置有变化时重建条目
+        findViewById<com.android.launcher37.home.SystemStatusBar>(R.id.system_bar)?.applyConfig()
         if (ThemeMode.reassert(this)) {
             applyStatusBarTheme()
             (findViewById<ViewGroup>(android.R.id.content))?.getChildAt(0)

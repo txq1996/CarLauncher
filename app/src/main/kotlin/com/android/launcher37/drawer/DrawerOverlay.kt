@@ -1,7 +1,6 @@
 package com.android.launcher37.drawer
 import com.android.launcher37.R
 import com.android.launcher37.util.ThemeMode
-import com.android.launcher37.drawer.DrawerStats
 import com.android.launcher37.drawer.DrawerAdapter
 import com.android.launcher37.drawer.AppDrawer
 import com.android.launcher37.data.MemoryCleaner
@@ -24,7 +23,7 @@ import android.widget.Toast
  * - 直接用 Application WindowManager，桌面窗口隐藏内容（hideWindowForOverlay）后
  *   仍盖在原 App 上，不返桌面
  * - 二次启动关闭，无动画避免背后闪烁
- * - 适配器 / 统计栏 / 点击分发与 AppDrawer 共用（DrawerAdapter / DrawerStats / DrawerActions）
+ * - 适配器 / 点击分发与 AppDrawer 共用（DrawerAdapter / DrawerActions），面板不再展示占用统计
  */
 object DrawerOverlay {
 
@@ -49,7 +48,6 @@ object DrawerOverlay {
         sOverlayRoot = null
         sWindowManager = null
         sFallback = false
-        DrawerStats.stop()
         sDismissAction?.run()
         sDismissAction = null
     }

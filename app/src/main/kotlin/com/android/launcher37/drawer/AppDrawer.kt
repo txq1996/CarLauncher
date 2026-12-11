@@ -3,7 +3,6 @@ import com.android.launcher37.SettingsActivity
 import com.android.launcher37.R
 import com.android.launcher37.util.HoloPopup
 import com.android.launcher37.drawer.DrawerOverlay
-import com.android.launcher37.drawer.DrawerStats
 import com.android.launcher37.drawer.DrawerAdapter
 import com.android.launcher37.data.SplitRepository
 import com.android.launcher37.data.Store
@@ -118,7 +117,6 @@ object AppDrawer {
         )
         popup.setOnDismissListener {
             if (sPopup === popup) sPopup = null
-            DrawerStats.stop()
             notifyDismiss()
         }
         // 适配器/格子用应用上下文（不持 Activity），包一层主题模式夜位，

@@ -8,13 +8,13 @@ import com.android.launcher37.navi.AmapNaviListener
 import com.android.launcher37.navi.SpeedClient
 import com.android.launcher37.navi.SpeedSource
 import com.android.launcher37.util.MainThread
+import com.android.launcher37.util.Prefs
 import com.android.launcher37.util.SharedExecutor
 
 import android.bluetooth.BluetoothManager
 import android.content.Context
 import android.content.Intent
 import android.graphics.Typeface
-import android.location.LocationManager
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.telephony.TelephonyManager
@@ -34,22 +34,23 @@ import java.util.Locale
 /**
  * 自绘系统顶栏（固定 40px，替代系统状态栏）。
  *
- * 信息层级（从左到右）：
- * - 时间（主，22px 粗体）+ 日期（次，12px）
- * - 连接态：WiFi（仅强度图标）/ 蓝牙（开·关）/ 移动信号（格数 + 4G·3G·2G）/ 热点（开·关）
- * - 位置与行驶：GPS（已定位·未定位）/ 车速（km/h，来自共享 [SpeedSource]）
- * - 系统占用：CPU %、温度 °C、内存 %
- * - 设置入口（最右）
+ * 结构：时钟（左侧固定） + 日期（可显隐） + 可配置信息组（右对齐） + 设置入口。
+ * 可配置项（顺序与显隐存 [Prefs]）：
+ * `conn`（WiFi / 蓝牙 / 信号 / 热点，纯图标）、`speed`（车速）、`cpu`、`temp`、`mem`。
+ * 分组之间按类别自动插入分隔线；组内顺序可调，设置页「状态栏内容」维护。
  *
- * 图标全部为项目内自绘矢量：WiFi / 信号按强度切换图标，不依赖 emoji 或字体字形。
- * 刷新策略：时钟对齐分钟；连接态与占用 3s；车速走 [SpeedSource] 回调，零轮询。
+ * 可读性：字号 15px、图标 18px，前景色用主/次文字色（不用三级色），
+ * 满足车机强光下的对比度要求；连接态图标仅用透明度表达开关/信号弱。
+ *
+ * 刷新策略：时钟对齐分钟；连接态与占用 3s；车速走 [SpeedSource] 回调（零轮询），
+ * IPC 未就绪时用高德广播车速兜底。
  */
 class SystemStatusBar @JvmOverloads constructor(
     context: Context,
     attrs: AttributeSet? = null
 ) : FrameLayout(context, attrs), SpeedClient.Listener {
 
-    /** 顶栏条目：图标 + 可选文字（WiFi 仅图标） */
+    /** 顶栏条目：图标 + 可选文字（连接图标无文字） */
     private class Item(val icon: ImageView, val text: TextView?)
 
     private var tvClock: TextView? = null
@@ -58,6 +59,7 @@ class SystemStatusBar @JvmOverloads constructor(
     private var btnSettings: View? = null
 
     private val items = LinkedHashMap<String, Item>()
+    private val prefs = Prefs.of(context)
 
     /** 本顶栏独立的 CPU 采样基点（避免与抽屉统计互相重置增量区间） */
     private val cpuSampler = CpuSampler()
@@ -67,6 +69,9 @@ class SystemStatusBar @JvmOverloads constructor(
     private var lastSysCheck = 0L
     private var lastClockText: String? = null
     private var lastDateText: String? = null
+
+    /** 最近一次装配时的配置指纹（顺序 + 显隐），用于设置页返回后按需重建 */
+    private var configSig: String? = null
 
     /** 最近一次 GPS 车速（km/h，-1 = 无数据） */
     private var lastSpeed = -1
@@ -137,6 +142,28 @@ class SystemStatusBar @JvmOverloads constructor(
     }
 
     /**
+     * 设置页改动「状态栏内容」后重建条目（顺序 / 显隐）。
+     * 仅在配置真的变化时重建，避免每次回到桌面都闪一下默认值；重建后立即回填数值。
+     */
+    fun applyConfig() {
+        if (!isAttachedToWindow) return
+        val sig = configSignature()
+        if (sig == configSig) return
+        configSig = sig
+        buildItems()
+        applyTheme()
+        lastConnCheck = 0L
+        lastSysCheck = 0L
+        refreshConnection()
+        refreshSystemAsync()
+    }
+
+    private fun configSignature(): String =
+        readOrder().joinToString(",") +
+            "|" + ORDERABLE.joinToString(",") { if (show(it)) "1" else "0" } +
+            "|" + if (show(ITEM_DATE)) "1" else "0"
+
+    /**
      * 顶栏内容显隐：设计模式下工具栏占用这条 40px 带，隐藏内容只保留条底，
      * 避免与工具栏文字互相叠压。
      */
@@ -163,33 +190,66 @@ class SystemStatusBar @JvmOverloads constructor(
         setSpeedVisible(true)
     }
 
-    // ── 条目装配 ─────────────────────────────────────
+    // ── 条目装配（按设置页配置的顺序 / 显隐） ─────────────
 
     private fun buildItems() {
         val row = itemsRow ?: return
         row.removeAllViews()
         items.clear()
-        // 连接态
-        addItem(row, "wifi", R.drawable.ic_wifi_off, withText = false)
-        addItem(row, "bluetooth", R.drawable.ic_bluetooth, withText = true)
-        addItem(row, "signal", R.drawable.ic_signal_4, withText = true)
-        addItem(row, "hotspot", R.drawable.ic_hotspot, withText = true)
-        row.addView(groupDivider())
-        // 位置与行驶
-        addItem(row, "gps", R.drawable.ic_gps, withText = true)
-        addItem(row, "speed", R.drawable.ic_speed, withText = true)
-        // 无车速数据时不显示该条目（避免图标旁挂一个 -- 显得像故障），有数据再出现
-        setSpeedVisible(false)
-        row.addView(groupDivider())
-        // 系统占用
-        addItem(row, "cpu", R.drawable.ic_cpu, withText = true)
-        addItem(row, "temp", R.drawable.ic_temp, withText = true)
-        addItem(row, "mem", R.drawable.ic_mem, withText = true)
+        tvDate?.visibility = if (show(ITEM_DATE)) View.VISIBLE else View.GONE
+
+        // 先按分组收集（conn / speed / sys），再统一装配：
+        // 这样「车速无数据被隐藏」时不会把两个分隔线挤在一起（出现 | |）
+        val groups = ArrayList<Pair<String, MutableList<View>>>()
+        fun bucket(category: String): MutableList<View> {
+            val last = groups.lastOrNull()
+            if (last != null && last.first == category) return last.second
+            val list = mutableListOf<View>()
+            groups.add(category to list)
+            return list
+        }
+
+        for (key in readOrder()) {
+            if (!show(key)) continue
+            when (key) {
+                ITEM_CONN -> {
+                    // 连接态只保留图标：开/关与信号强弱用透明度表达
+                    val b = bucket(categoryOf(key))
+                    b += addItem("wifi", R.drawable.ic_wifi_off, withText = false)
+                    b += addItem("bluetooth", R.drawable.ic_bluetooth, withText = false)
+                    b += addItem("signal", R.drawable.ic_signal_4, withText = false)
+                    b += addItem("hotspot", R.drawable.ic_hotspot, withText = false)
+                }
+                ITEM_SPEED -> {
+                    val chip = addItem("speed", R.drawable.ic_speed, withText = true)
+                    // 无数据时整项不占位（GONE 的组在下方装配时会被跳过）
+                    chip.visibility = if (hasSpeedData()) View.VISIBLE else View.GONE
+                    bucket(categoryOf(key)) += chip
+                }
+                ITEM_CPU -> bucket(categoryOf(key)) += addItem("cpu", R.drawable.ic_cpu, withText = true)
+                ITEM_TEMP -> bucket(categoryOf(key)) += addItem("temp", R.drawable.ic_temp, withText = true)
+                ITEM_MEM -> bucket(categoryOf(key)) += addItem("mem", R.drawable.ic_mem, withText = true)
+            }
+        }
+
+        for (g in groups) {
+            val visible = g.second.filter { it.visibility == View.VISIBLE }
+            if (visible.isEmpty()) continue
+            if (row.childCount > 0) row.addView(groupDivider())
+            for (v in visible) row.addView(v)
+        }
+        configSig = configSignature()
     }
 
-    private fun addItem(row: LinearLayout, key: String, iconRes: Int, withText: Boolean) {
+    /** 车速是否有数据：IPC 就绪，或高德广播已给出当前车速 */
+    private fun hasSpeedData(): Boolean =
+        hasIpcSpeed || lastSpeed >= 0 ||
+            AmapNaviListener.lastNaviInfo?.curSpeed != null ||
+            AmapNaviListener.lastCruiseInfo?.curSpeed != null
+
+    private fun addItem(key: String, iconRes: Int, withText: Boolean): View {
         val icon = ImageView(context).apply {
-            layoutParams = LinearLayout.LayoutParams(px(16), px(16))
+            layoutParams = LinearLayout.LayoutParams(px(18), px(18))
             scaleType = ImageView.ScaleType.FIT_CENTER
             setImageResource(iconRes)
         }
@@ -198,48 +258,63 @@ class SystemStatusBar @JvmOverloads constructor(
             gravity = Gravity.CENTER_VERTICAL
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { marginEnd = px(14) }
+            ).apply { marginEnd = px(16) }
             addView(icon)
         }
         var text: TextView? = null
         if (withText) {
             text = TextView(context).apply {
-                setTextSize(TypedValue.COMPLEX_UNIT_PX, 12.5f)
+                setTextSize(TypedValue.COMPLEX_UNIT_PX, 16f)
                 includeFontPadding = false
                 maxLines = 1
                 typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
                 layoutParams = LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT
-                ).apply { marginStart = px(4) }
+                ).apply { marginStart = px(5) }
             }
             chip.addView(text)
         }
-        row.addView(chip)
         items[key] = Item(icon, text)
+        return chip
     }
 
     private fun groupDivider(): View = View(context).apply {
-        layoutParams = LinearLayout.LayoutParams(px(1), px(14)).apply { marginEnd = px(14) }
+        layoutParams = LinearLayout.LayoutParams(px(1), px(16)).apply { marginEnd = px(16) }
         setBackgroundColor(context.getColor(R.color.divider))
+    }
+
+    private fun show(key: String): Boolean = prefs.getBoolean(KEY_SHOW_PREFIX + key, true)
+
+    /** 读取可配置项顺序（去重 + 补齐新键），仅保留已知项 */
+    private fun readOrder(): List<String> {
+        val known = ORDERABLE
+        val saved = (prefs.getString(KEY_ORDER, DEFAULT_ORDER) ?: DEFAULT_ORDER)
+            .split(",").map { it.trim() }.filter { it in known }
+        val out = saved.toMutableList()
+        for (k in known) if (k !in out) out.add(k)
+        return out
+    }
+
+    private fun categoryOf(key: String): String = when (key) {
+        ITEM_CONN -> "conn"
+        ITEM_SPEED -> "speed"
+        else -> "sys"
     }
 
     /** 日/夜切换：重取全部颜色（顶栏只在 uiMode 变化时调用） */
     fun applyTheme() {
         tvClock?.setTextColor(context.getColor(R.color.foreground))
-        tvDate?.setTextColor(context.getColor(R.color.foreground_tertiary))
-        val iconColor = context.getColor(R.color.foreground_tertiary)
-        val textColor = context.getColor(R.color.foreground_secondary)
-        for ((key, item) in items) {
-            // GPS 已定位时图标用成功色，其余统一三级色
-            item.icon.setColorFilter(
-                if (key == "gps" && item.text?.text == "已定位") context.getColor(R.color.trafficGreen)
-                else iconColor
-            )
+        tvDate?.setTextColor(context.getColor(R.color.foreground_secondary))
+        val iconColor = context.getColor(R.color.foreground_secondary)
+        val textColor = context.getColor(R.color.foreground)
+        for ((_, item) in items) {
+            item.icon.setColorFilter(iconColor)
             item.text?.setTextColor(textColor)
         }
         lastClockText = null
         lastDateText = null
         refreshClock()
+        refreshConnection()
     }
 
     // ── 数值刷新 ─────────────────────────────────────
@@ -266,9 +341,9 @@ class SystemStatusBar @JvmOverloads constructor(
 
     private fun refreshConnection() {
         refreshWifi()
-        setItemText("bluetooth", readBtText())
+        refreshBluetooth()
         refreshSignal()
-        setItemText("hotspot", readHotspotText())
+        refreshHotspot()
     }
 
     private fun refreshSystemAsync() {
@@ -276,7 +351,6 @@ class SystemStatusBar @JvmOverloads constructor(
             val cpu = cpuSampler.percent()
             val temp = DrawerStats.readCpuTemp()
             val mem = DrawerStats.readMemPercent(context)
-            val gps = readGpsState()
             // IPC 未就绪（没有 com.syu.ms）时用高德广播的当前车速兜底，保证有导航即有车速
             val amapSpeed = if (hasIpcSpeed) null
             else AmapNaviListener.lastNaviInfo?.curSpeed
@@ -289,16 +363,10 @@ class SystemStatusBar @JvmOverloads constructor(
                 setItemText("cpu", cpuText)
                 setItemText("temp", tempText)
                 setItemText("mem", memText)
-                setItemText("gps", gps)
                 if (!hasIpcSpeed && amapSpeed != null) {
                     setItemText("speed", "${amapSpeed}km/h")
                     setSpeedVisible(true)
                 }
-                items["gps"]?.icon?.setColorFilter(
-                    context.getColor(
-                        if (gps == "已定位") R.color.trafficGreen else R.color.foreground_tertiary
-                    )
-                )
             }
         }
     }
@@ -306,7 +374,15 @@ class SystemStatusBar @JvmOverloads constructor(
     /** 车速条目显隐：无数据时不占位（避免顶栏出现孤零零的 --） */
     private fun setSpeedVisible(visible: Boolean) {
         val chip = items["speed"]?.icon?.parent as? View ?: return
-        chip.visibility = if (visible) View.VISIBLE else View.GONE
+        val target = if (visible) View.VISIBLE else View.GONE
+        if (chip.visibility == target) return
+        chip.visibility = target
+        // 组内条目出现/消失会影响分组分隔线，重建一次并立刻回填数值（避免空文本一帧）
+        handler.post {
+            buildItems()
+            lastSysCheck = 0L
+            refreshSystemAsync()
+        }
     }
 
     private fun setItemText(key: String, value: String) {
@@ -326,8 +402,19 @@ class SystemStatusBar @JvmOverloads constructor(
                 else -> R.drawable.ic_wifi_off
             }
         )
-        item.icon.alpha = if (level > 0) 1f else 0.55f
+        item.icon.alpha = if (level > 0) 1f else 0.45f
         item.icon.contentDescription = if (level > 0) "WiFi 信号 $level 格" else "WiFi 未连接"
+    }
+
+    private fun refreshBluetooth() {
+        val item = items["bluetooth"] ?: return
+        val on = readBtOn()
+        item.icon.alpha = if (on == true) 1f else 0.4f
+        item.icon.contentDescription = when (on) {
+            true -> "蓝牙 开"
+            false -> "蓝牙 关"
+            null -> "蓝牙 不可用"
+        }
     }
 
     private fun refreshSignal() {
@@ -341,11 +428,22 @@ class SystemStatusBar @JvmOverloads constructor(
                 else -> R.drawable.ic_signal_4
             }
         )
-        item.icon.alpha = if (level > 0) 1f else 0.45f
-        setItemText("signal", readNetworkTypeText())
+        item.icon.alpha = if (level > 0) 1f else 0.4f
+        item.icon.contentDescription = "移动信号 $level 格 ${readNetworkTypeText()}"
     }
 
-    // ── 连接状态读取（system uid 授权；失败降级为占位符） ─────────
+    private fun refreshHotspot() {
+        val item = items["hotspot"] ?: return
+        val on = readHotspotOn()
+        item.icon.alpha = if (on == true) 1f else 0.4f
+        item.icon.contentDescription = when (on) {
+            true -> "热点 开"
+            false -> "热点 关"
+            null -> "热点 不可用"
+        }
+    }
+
+    // ── 连接状态读取（system uid 授权；失败降级为不可用） ─────────
 
     /** WiFi 强度 0..4（RSSI 映射），未连接 = 0 */
     private fun wifiLevel(): Int {
@@ -369,13 +467,13 @@ class SystemStatusBar @JvmOverloads constructor(
         }
     }
 
-    private fun readBtText(): String {
+    private fun readBtOn(): Boolean? {
         val bm = context.getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager
-        val adapter = bm?.adapter ?: return "--"
+        val adapter = bm?.adapter ?: return null
         return try {
-            if (adapter.isEnabled) "开" else "关"
+            adapter.isEnabled
         } catch (_: Exception) {
-            "--"
+            null
         }
     }
 
@@ -390,10 +488,10 @@ class SystemStatusBar @JvmOverloads constructor(
         }
     }
 
-    /** 数据网络类型：5G / 4G / 3G / 2G（无卡或无数据 = "--"） */
+    /** 数据网络类型：5G / 4G / 3G / 2G / 无卡（仅用于无障碍描述，不在顶栏显示文字） */
     private fun readNetworkTypeText(): String {
         val tm = context.getSystemService(Context.TELEPHONY_SERVICE) as? TelephonyManager
-            ?: return "--"
+            ?: return ""
         val simReady = try {
             tm.simState == TelephonyManager.SIM_STATE_READY
         } catch (_: Exception) {
@@ -408,7 +506,7 @@ class SystemStatusBar @JvmOverloads constructor(
                 tm.networkType
             }
         } catch (_: Exception) {
-            return "--"
+            return ""
         }
         return when (type) {
             TelephonyManager.NETWORK_TYPE_NR -> "5G"
@@ -427,45 +525,24 @@ class SystemStatusBar @JvmOverloads constructor(
             TelephonyManager.NETWORK_TYPE_CDMA,
             TelephonyManager.NETWORK_TYPE_1xRTT,
             TelephonyManager.NETWORK_TYPE_IDEN -> "2G"
-            else -> "--"
+            else -> ""
         }
     }
 
-    private fun readHotspotText(): String {
+    private fun readHotspotOn(): Boolean? {
         val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
-            ?: return "--"
+            ?: return null
         return try {
             for (n in cm.allNetworks) {
                 val caps = cm.getNetworkCapabilities(n) ?: continue
                 if (caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) {
                     val ifName = cm.getLinkProperties(n)?.interfaceName ?: continue
-                    if (ifName.startsWith("wlan") && ifName.contains("ap", true)) return "开"
+                    if (ifName.startsWith("wlan") && ifName.contains("ap", true)) return true
                 }
             }
-            "关"
+            false
         } catch (_: Exception) {
-            "--"
-        }
-    }
-
-    /**
-     * GPS 状态：已定位 / 未定位。
-     * 判定 = GPS provider 开启 + 60s 内有定位结果；无权限/无能力时退化为未定位。
-     */
-    private fun readGpsState(): String {
-        return try {
-            val lm = context.getSystemService(Context.LOCATION_SERVICE) as? LocationManager
-                ?: return "--"
-            if (!lm.isProviderEnabled(LocationManager.GPS_PROVIDER)) return "未定位"
-            val loc = try {
-                lm.getLastKnownLocation(LocationManager.GPS_PROVIDER)
-            } catch (_: SecurityException) {
-                null
-            }
-            val fresh = loc != null && System.currentTimeMillis() - loc.time <= GPS_FRESH_MS
-            if (fresh) "已定位" else "未定位"
-        } catch (_: Exception) {
-            "--"
+            null
         }
     }
 
@@ -477,9 +554,42 @@ class SystemStatusBar @JvmOverloads constructor(
     private fun px(v: Int): Int = (v * resources.displayMetrics.density + 0.5f).toInt()
 
     companion object {
+        /** 可配置项顺序（逗号分隔）；日期固定在时钟旁，单独控制显隐 */
+        const val KEY_ORDER = "sb_order"
+        /** 单项显隐前缀：sb_show_<key> */
+        const val KEY_SHOW_PREFIX = "sb_show_"
+
+        const val ITEM_DATE = "date"
+        const val ITEM_CONN = "conn"
+        const val ITEM_SPEED = "speed"
+        const val ITEM_CPU = "cpu"
+        const val ITEM_TEMP = "temp"
+        const val ITEM_MEM = "mem"
+
+        /** 右侧可排序项（默认顺序） */
+        const val DEFAULT_ORDER = "conn,speed,cpu,temp,mem"
+        val ORDERABLE = listOf(ITEM_CONN, ITEM_SPEED, ITEM_CPU, ITEM_TEMP, ITEM_MEM)
+
+        /** 设置页展示用：key → 名称 / 图标 */
+        val LABELS = linkedMapOf(
+            ITEM_DATE to "日期",
+            ITEM_CONN to "连接图标（WiFi / 蓝牙 / 信号 / 热点）",
+            ITEM_SPEED to "车速",
+            ITEM_CPU to "CPU 占用",
+            ITEM_TEMP to "温度",
+            ITEM_MEM to "内存"
+        )
+        val ICONS = mapOf(
+            ITEM_DATE to R.drawable.ic_calendar,
+            ITEM_CONN to R.drawable.ic_wifi_4,
+            ITEM_SPEED to R.drawable.ic_speed,
+            ITEM_CPU to R.drawable.ic_cpu,
+            ITEM_TEMP to R.drawable.ic_temp,
+            ITEM_MEM to R.drawable.ic_mem
+        )
+
         private const val CONN_INTERVAL_MS = 3_000L
         private const val SYS_INTERVAL_MS = 3_000L
-        private const val GPS_FRESH_MS = 60_000L
 
         private val CLOCK_FMT = SimpleDateFormat("HH:mm", Locale.getDefault())
         private val WEEKDAYS = arrayOf("周日", "周一", "周二", "周三", "周四", "周五", "周六")

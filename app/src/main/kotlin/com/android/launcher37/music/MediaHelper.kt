@@ -69,6 +69,16 @@ class MediaHelper(
     /** 最近一次 refreshPlayingPackages 看到的活跃会话数（决定兜底轮询疏密） */
     private var mLastSessionCount = 0
 
+    // ── 最近一次推送给 UI 的快照 ────────────────────────
+    // 重启桌面（CLEAR_TASK）时 MediaHub 已存在且已 start，新音乐卡加入时不会触发
+    // 任何媒体事件 → 卡片会空白（只显示进度）。用这份快照在 UI 加入时补发一次。
+    private var mLastTitle: String = "未在播放"
+    private var mLastArtist: String = ""
+    private var mLastArt: Bitmap? = null
+    private var mLastPlaying: Boolean = false
+    private var mLastPosMs: Long = 0
+    private var mLastDurationMs: Long = 0
+
     fun start() {
         Dbg.i(TAG) { "start" }
         if (mMsm == null) {
@@ -111,6 +121,13 @@ class MediaHelper(
         mHandler.removeCallbacks(mPlayingPkgsRefresher)
         for (r in mWarmupEvals) mHandler.removeCallbacks(r)
         mPlayingPkgs = emptySet()
+        // 停止即失效：清空快照，避免下次中途加入时补发上一轮会话的陈旧信息
+        mLastTitle = "未在播放"
+        mLastArtist = ""
+        mLastArt = null
+        mLastPlaying = false
+        mLastPosMs = 0
+        mLastDurationMs = 0
         if (mMsm != null) {
             try {
                 mMsm!!.removeOnActiveSessionsChangedListener(mSessionsListener)
@@ -338,11 +355,15 @@ class MediaHelper(
                     ?: meta.getBitmap(MediaMetadata.METADATA_KEY_ART)
             }
         }
+        mLastTitle = title
+        mLastArtist = artist
+        mLastArt = art
         mUi.onTrackChanged(title, artist)
         mUi.onAlbumArtChanged(art)
     }
 
     private fun refreshPlayState() {
+        mLastPlaying = mPlaying
         mUi.onPlayingStateChanged(mPlaying)
     }
 
@@ -354,7 +375,20 @@ class MediaHelper(
         if (pos < 0) pos = 0
         var dur = mDurationMs
         if (dur > 0 && pos > dur) pos = dur
+        mLastPosMs = pos
+        mLastDurationMs = dur
         mUi.onProgress(pos, dur)
+    }
+
+    /**
+     * 向新加入的 UI 补发当前快照（曲名/作者/封面/播放态/进度）。
+     * 只用于 MediaHub 已有其他监听者、底层 helper 处于运行态时的"中途加入"场景。
+     */
+    fun replayTo(ui: UiCallback) {
+        ui.onTrackChanged(mLastTitle, mLastArtist)
+        ui.onAlbumArtChanged(mLastArt)
+        ui.onPlayingStateChanged(mLastPlaying)
+        ui.onProgress(mLastPosMs, mLastDurationMs)
     }
 
     private fun startTicker() {

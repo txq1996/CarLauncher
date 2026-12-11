@@ -8,7 +8,7 @@
     android:background="@drawable/bg_system_bar"
     android:gravity="center_vertical"
     android:orientation="horizontal"
-    android:paddingStart="16px"
+    android:paddingStart="18px"
     android:paddingEnd="8px">
 
     <TextView
@@ -20,20 +20,20 @@
         android:maxLines="1"
         android:text="00:00"
         android:textColor="@color/foreground"
-        android:textSize="22px"
+        android:textSize="26px"
         android:textStyle="bold" />
 
     <TextView
         android:id="@+id/sb_date"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_marginStart="10px"
+        android:layout_marginStart="12px"
         android:includeFontPadding="false"
         android:maxLines="1"
-        android:paddingTop="4px"
+        android:paddingTop="5px"
         android:text="1月1日 周一"
-        android:textColor="@color/foreground_tertiary"
-        android:textSize="12px" />
+        android:textColor="@color/foreground_secondary"
+        android:textSize="15px" />
 
     <View
         android:layout_width="0px"
@@ -49,12 +49,12 @@
 
     <ImageView
         android:id="@+id/btn_system_settings"
-        android:layout_width="30px"
-        android:layout_height="30px"
+        android:layout_width="32px"
+        android:layout_height="32px"
         android:layout_marginStart="4px"
         android:background="@drawable/bg_icon_btn"
         android:contentDescription="桌面设置"
-        android:padding="7px"
+        android:padding="8px"
         android:src="@drawable/ic_gear"
         android:tint="@color/foreground_secondary" />
 </LinearLayout>

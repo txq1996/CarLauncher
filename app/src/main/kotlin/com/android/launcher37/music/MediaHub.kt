@@ -33,9 +33,15 @@ object MediaHub : MediaHelper.UiCallback {
     val playingPackages: Set<String>
         get() = helper.playingPackages
 
-    /** 注册 UI 回调；首个加入时启动底层 MediaHelper */
+    /**
+     * 注册 UI 回调。
+     * - 首个监听者：启动底层 MediaHelper（start() 内部会 evaluate 并首次推送全量状态）
+     * - 已有监听者（如重启桌面后新卡片加入）：直接补发当前快照，否则新卡片只会收到
+     *   后续进度回调，曲名/作者/封面/歌词会一直空白
+     */
     fun start(ui: MediaHelper.UiCallback) {
-        if (uis.addIfAbsent(ui) && uis.size == 1) helper.start()
+        if (!uis.addIfAbsent(ui)) return
+        if (uis.size == 1) helper.start() else mHelper?.replayTo(ui)
     }
 
     /** 注销 UI 回调；最后一个移除时停止底层 MediaHelper */
