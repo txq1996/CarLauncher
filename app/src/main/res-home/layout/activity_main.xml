@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 主页 = 顶部自绘系统栏（固定 40px）+ 单页 Widget 画布（剩下全部高度，1280×680）。
-     design_toolbar 悬浮在顶栏左侧（设计模式时顶栏内容隐藏，工具栏独占这条 40px 带）：
-     操作分三组——增删 / 属性 / 保存（主操作），避免 4 个同权重按钮挤成一排。 -->
+<!-- 主页 = 单页 Widget 画布（除底部状态栏外的全部高度）+ 底部自绘系统栏（固定 60px）。
+     状态栏贴底：左侧「全部应用」抽屉入口，其后是时钟 / 日期 / 导航摘要 / 系统信息 / 设置。
+     design_toolbar 悬浮在画布顶部（设计模式时状态栏内容隐藏），操作分三组：增删 / 属性 / 保存。 -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
@@ -12,12 +12,7 @@
         android:layout_height="match_parent"
         android:orientation="vertical">
 
-        <!-- 自绘系统状态栏：不使用系统状态栏，高度固定 40px -->
-        <com.android.launcher37.home.SystemStatusBar
-            android:id="@+id/system_bar"
-            android:layout_width="match_parent"
-            android:layout_height="40px" />
-
+        <!-- 画布：状态栏移到屏幕底部后，内容区从最上方开始，不再被顶栏挤掉 40px -->
         <FrameLayout
             android:layout_width="match_parent"
             android:layout_height="0px"
@@ -28,16 +23,22 @@
                 android:layout_width="match_parent"
                 android:layout_height="match_parent" />
         </FrameLayout>
+
+        <!-- 底部自绘系统状态栏：不使用系统状态栏，高度固定 60px -->
+        <com.android.launcher37.home.SystemStatusBar
+            android:id="@+id/system_bar"
+            android:layout_width="match_parent"
+            android:layout_height="60px" />
     </LinearLayout>
 
-    <!-- 设计工具栏：设计模式时叠在顶栏区域（时钟/状态条目由 Activity 隐藏） -->
+    <!-- 设计工具栏：设计模式时悬浮在画布顶部（状态栏条目由 Activity 隐藏） -->
     <LinearLayout
         android:id="@+id/design_toolbar"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_gravity="top|start"
         android:layout_marginStart="10px"
-        android:layout_marginTop="1px"
+        android:layout_marginTop="4px"
         android:background="@drawable/bg_design_toolbar"
         android:elevation="4px"
         android:gravity="center_vertical"

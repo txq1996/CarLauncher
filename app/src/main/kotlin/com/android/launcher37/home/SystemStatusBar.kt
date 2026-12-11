@@ -60,6 +60,10 @@ class SystemStatusBar @JvmOverloads constructor(
     private var tvDate: TextView? = null
     private var itemsRow: LinearLayout? = null
     private var btnSettings: View? = null
+    private var btnDrawer: View? = null
+
+    /** 「全部应用」抽屉入口点击（由 LauncherActivity 注入，打开 AppDrawer） */
+    var onDrawerClick: (() -> Unit)? = null
 
     // ── 导航摘要（转向 + 距离 + 灯态）────────────────────
     private var naviChip: LinearLayout? = null
@@ -110,6 +114,8 @@ class SystemStatusBar @JvmOverloads constructor(
         tvClock = findViewById(R.id.sb_clock)
         tvDate = findViewById(R.id.sb_date)
         itemsRow = findViewById(R.id.sb_items)
+        btnDrawer = findViewById(R.id.btn_app_drawer)
+        btnDrawer?.setOnClickListener { onDrawerClick?.invoke() }
         btnSettings = findViewById(R.id.btn_system_settings)
         btnSettings?.setOnClickListener {
             try {
@@ -181,6 +187,7 @@ class SystemStatusBar @JvmOverloads constructor(
      */
     fun setChromeVisible(visible: Boolean) {
         val v = if (visible) View.VISIBLE else View.INVISIBLE
+        btnDrawer?.visibility = v
         tvClock?.visibility = v
         tvDate?.visibility = v
         itemsRow?.visibility = v
@@ -273,16 +280,16 @@ class SystemStatusBar @JvmOverloads constructor(
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT, px(24)
-            ).apply { marginEnd = px(18) }
+                LinearLayout.LayoutParams.WRAP_CONTENT, px(28)
+            ).apply { marginEnd = px(16) }
         }
         naviIcon = ImageView(context).apply {
-            layoutParams = LinearLayout.LayoutParams(px(18), px(18))
+            layoutParams = LinearLayout.LayoutParams(px(20), px(20))
             scaleType = ImageView.ScaleType.FIT_CENTER
             visibility = View.GONE
         }
         naviDist = TextView(context).apply {
-            setTextSize(TypedValue.COMPLEX_UNIT_PX, 16f)
+            setTextSize(TypedValue.COMPLEX_UNIT_PX, 17f)
             includeFontPadding = false
             maxLines = 1
             typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
@@ -296,7 +303,7 @@ class SystemStatusBar @JvmOverloads constructor(
             visibility = View.GONE
         }
         naviSec = TextView(context).apply {
-            setTextSize(TypedValue.COMPLEX_UNIT_PX, 16f)
+            setTextSize(TypedValue.COMPLEX_UNIT_PX, 17f)
             includeFontPadding = false
             maxLines = 1
             typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
@@ -379,7 +386,7 @@ class SystemStatusBar @JvmOverloads constructor(
 
     private fun addItem(key: String, iconRes: Int, withText: Boolean): View {
         val icon = ImageView(context).apply {
-            layoutParams = LinearLayout.LayoutParams(px(18), px(18))
+            layoutParams = LinearLayout.LayoutParams(px(20), px(20))
             scaleType = ImageView.ScaleType.FIT_CENTER
             setImageResource(iconRes)
             // 统一用 tintList：setImageResource 换图后仍保持着色，避免偶发「图标变全白」
@@ -390,14 +397,14 @@ class SystemStatusBar @JvmOverloads constructor(
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT, px(24)
-            ).apply { marginEnd = px(18) }
+                LinearLayout.LayoutParams.WRAP_CONTENT, px(28)
+            ).apply { marginEnd = px(16) }
             addView(icon)
         }
         var text: TextView? = null
         if (withText) {
             text = TextView(context).apply {
-                setTextSize(TypedValue.COMPLEX_UNIT_PX, 16f)
+                setTextSize(TypedValue.COMPLEX_UNIT_PX, 17f)
                 includeFontPadding = false
                 maxLines = 1
                 typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)

@@ -1,19 +1,33 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 自绘系统顶栏（固定 40px）：左侧时钟 + 日期，右侧连接状态/定位/车速/系统占用，最右为设置入口。
-     条目由 SystemStatusBar 代码装配（按强度切换图标），此布局只保留骨架与固定高。 -->
+<!-- 自绘系统栏（贴屏幕底部，固定 60px）：
+     最左「全部应用」抽屉入口（点击弹出应用列表）→ 时钟 + 日期 → 导航摘要 → 连接状态 /
+     车速 / 系统占用 → 设置入口。条目由 SystemStatusBar 代码装配（按强度切换图标），
+     此布局只保留骨架与固定高。 -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/system_bar"
     android:layout_width="match_parent"
-    android:layout_height="40px"
+    android:layout_height="60px"
     android:background="@drawable/bg_system_bar"
     android:gravity="center_vertical"
     android:orientation="horizontal"
-    android:paddingStart="18px"
-    android:paddingEnd="8px">
+    android:paddingStart="10px"
+    android:paddingEnd="10px">
+
+    <!-- 全部应用入口：44px 可点区域包 24px 图标，贴底栏最左侧 -->
+    <ImageView
+        android:id="@+id/btn_app_drawer"
+        android:layout_width="44px"
+        android:layout_height="44px"
+        android:background="@drawable/bg_icon_btn"
+        android:contentDescription="全部应用"
+        android:padding="10px"
+        android:src="@drawable/ic_drawer"
+        android:tint="@color/foreground" />
 
     <TextView
         android:id="@+id/sb_clock"
         android:layout_width="wrap_content"
+        android:layout_marginStart="8px"
         android:layout_height="wrap_content"
         android:includeFontPadding="false"
         android:letterSpacing="0.01"
@@ -49,12 +63,12 @@
 
     <ImageView
         android:id="@+id/btn_system_settings"
-        android:layout_width="32px"
-        android:layout_height="32px"
+        android:layout_width="38px"
+        android:layout_height="38px"
         android:layout_marginStart="4px"
         android:background="@drawable/bg_icon_btn"
         android:contentDescription="桌面设置"
-        android:padding="8px"
+        android:padding="9px"
         android:src="@drawable/ic_gear"
         android:tint="@color/foreground_secondary" />
 </LinearLayout>

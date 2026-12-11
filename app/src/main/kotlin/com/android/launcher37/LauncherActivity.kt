@@ -289,7 +289,14 @@ class LauncherActivity : Activity() {
 
     /** 顶栏配色跟随日/夜主题（uiMode 切换不重建 Activity，必须每次同步） */
     private fun applyStatusBarTheme() {
-        findViewById<com.android.launcher37.home.SystemStatusBar>(R.id.system_bar)?.applyTheme()
+        findViewById<com.android.launcher37.home.SystemStatusBar>(R.id.system_bar)?.apply {
+            applyTheme()
+            // 底栏最左的「全部应用」入口：与手势/返回键同一开关逻辑
+            onDrawerClick = {
+                com.android.launcher37.util.Dbg.i("LauncherActivity") { "drawer icon clicked" }
+                AppDrawer.toggle(this@LauncherActivity)
+            }
+        }
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {

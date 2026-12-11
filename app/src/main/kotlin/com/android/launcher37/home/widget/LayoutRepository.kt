@@ -127,37 +127,54 @@ object LayoutRepository {
                 visible = s.visible, config = s.config
             )
         }
+        // 迁移：旧默认布局左侧那条「应用列表（首条是抽屉）」竖栏已废弃，
+        // 抽屉入口改到底部状态栏；这里把它摘掉，并把右侧卡片整体左移、等宽加宽。
+        val rail = scaled.firstOrNull {
+            it.type == WidgetTypes.APPLIST &&
+                it.config[AppListWidget.CFG_BINDINGS]?.contains("drawer") == true
+        }
+        val widgets = if (rail == null) scaled else {
+            // 只把「原本紧贴应用栏右侧」的卡片（默认就是 VD）左移并扩宽到相邻卡片左边界，
+            // 其它卡片保持原位，避免误改用户自己调过的位置/宽度。
+            val railRight = rail.x + rail.w
+            val gapPx = layout.gap.takeIf { it > 0 } ?: 12
+            val others = scaled.filter { it.id != rail.id }
+            val rightEdge = others.filter { it.x >= railRight }.minOfOrNull { it.x } ?: screenW
+            val newX = rail.x
+            val newW = (rightEdge - gapPx - newX).coerceAtLeast(240)
+            others.map { s ->
+                if (s.type == WidgetTypes.VD && s.x <= railRight) {
+                    s.copy(x = newX, w = newW)
+                } else s
+            }
+        }
         // 保留每布局独立参数（间距/边距/状态栏），仅重排 widgets
         return HomeLayout(
-            HomeLayout.CURRENT_VERSION, screenW, screenH, scaled,
+            HomeLayout.CURRENT_VERSION, screenW, screenH, widgets,
             layout.gap, layout.margin, layout.hideStatusBar
         )
     }
 
-    /** 无保存布局时的默认布局：左窄条应用列表（7 条，首条抽屉）/中 VD（默认高德）/右音乐卡。
-     *  坐标基于 60px 自绘顶栏之外的画布（1280×660），四边留 14px 安全边距、卡片间距 12px。 */
+    /** 默认布局：中 VD（默认高德）+ 右音乐卡（左侧应用栏已移除，改由底部状态栏的
+     *  「全部应用」图标进入抽屉）。四边 14px 安全边距、卡片间距 12px。 */
     fun defaultLayout(screenW: Int, screenH: Int): HomeLayout {
         val pad = 14
         val gap = 12
         val contentH = screenH - pad * 2
-        // 应用列表一条竖栏：仅比默认图标（48px）+ 内边距（8px×2）+ 文字略宽
-        val leftW = 96
+        // 左侧栏已移除：画布从最左侧边距直接开始
+        val leftW = 0
         // 右栏按屏宽收缩：模拟器/车机上报的宽度可能不是 1280（横竖屏判定不一致），
         // 这里保证三栏在任何横屏宽度下都有正值可用，不产生负宽/重叠
         val rightW = minOf(316, (screenW * 0.26f).toInt().coerceAtLeast(220))
-        val midW = (screenW - pad * 2 - leftW - rightW - gap * 2).coerceAtLeast(240)
+        // 仅剩 VD 与音乐卡两张卡：中间宽度 = 屏宽 - 两侧边距 - 右栏 - 一个卡间距
+        val midW = (screenW - pad * 2 - rightW - gap).coerceAtLeast(240)
         val nextId = intArrayOf(1)
         fun spec(type: String, x: Int, y: Int, w: Int, h: Int, cfg: Map<String, String> = emptyMap()) =
             WidgetSpec(nextId[0]++, type, x, y, w, h, true, cfg)
-        val rightX = pad + leftW + gap + midW + gap
+        val rightX = pad + midW + gap
         val widgets = listOf(
-            // 应用列表：首条固定应用抽屉，其余按绑定渲染，共 7 条
-            spec(WidgetTypes.APPLIST, pad, pad, leftW, contentH, mapOf(
-                AppListWidget.CFG_COUNT to "7",
-                AppListWidget.CFG_BINDINGS to "drawer,map:home,map:company,clean,app:com.autonavi.amapauto,app:com.tencent.qqmusiccar,app:com.syu.carlink"
-            )),
-            // VD 默认绑定高德地图车机版
-            spec(WidgetTypes.VD, pad + leftW + gap, pad, midW, contentH, mapOf(
+            // VD 默认绑定高德地图车机版（占满左侧腾出的宽度）
+            spec(WidgetTypes.VD, pad, pad, midW, contentH, mapOf(
                 CFG_VD_PKG to "com.autonavi.amapauto"
             )),
             // 音乐卡（歌词 + 控制按钮），默认绑定 QQ 音乐（配置取自用户"我的布局"）
