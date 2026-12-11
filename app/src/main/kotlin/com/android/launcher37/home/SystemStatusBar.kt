@@ -251,11 +251,11 @@ class SystemStatusBar @JvmOverloads constructor(
                 ITEM_CONN -> {
                     // 连接态只保留图标：开/关与信号强弱用透明度表达
                     val b = bucket(categoryOf(key))
-                    // 连接图标组内更紧凑（10px），与相邻数值组靠 18px 拉开层次
-                    b += addItem("wifi", R.drawable.ic_wifi_off, withText = false, endMarginPx = 10)
-                    b += addItem("bluetooth", R.drawable.ic_bluetooth, withText = false, endMarginPx = 10)
-                    b += addItem("signal", R.drawable.ic_signal_4, withText = false, endMarginPx = 10)
-                    b += addItem("hotspot", R.drawable.ic_hotspot, withText = false, endMarginPx = 10)
+                    // 图标组与文字条目同间距（14px），整条底栏只有一个节奏
+                    b += addItem("wifi", R.drawable.ic_wifi_off, withText = false)
+                    b += addItem("bluetooth", R.drawable.ic_bluetooth, withText = false)
+                    b += addItem("signal", R.drawable.ic_signal_4, withText = false)
+                    b += addItem("hotspot", R.drawable.ic_hotspot, withText = false)
                 }
                 ITEM_SPEED -> {
                     val chip = addItem("speed", R.drawable.ic_speed, withText = true)
@@ -309,12 +309,12 @@ class SystemStatusBar @JvmOverloads constructor(
             ).apply { marginEnd = px(18) }
         }
         naviIcon = ImageView(context).apply {
-            layoutParams = LinearLayout.LayoutParams(px(26), px(26))
+            layoutParams = LinearLayout.LayoutParams(px(24), px(24))
             scaleType = ImageView.ScaleType.FIT_CENTER
             visibility = View.GONE
         }
         naviDist = TextView(context).apply {
-            setTextSize(TypedValue.COMPLEX_UNIT_PX, 24f)
+            setTextSize(TypedValue.COMPLEX_UNIT_PX, 22f)
             includeFontPadding = false
             maxLines = 1
             typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
@@ -328,7 +328,7 @@ class SystemStatusBar @JvmOverloads constructor(
             visibility = View.GONE
         }
         naviSec = TextView(context).apply {
-            setTextSize(TypedValue.COMPLEX_UNIT_PX, 22f)
+            setTextSize(TypedValue.COMPLEX_UNIT_PX, 20f)
             includeFontPadding = false
             maxLines = 1
             typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
@@ -460,9 +460,9 @@ class SystemStatusBar @JvmOverloads constructor(
             AmapNaviListener.lastNaviInfo?.curSpeed != null ||
             AmapNaviListener.lastCruiseInfo?.curSpeed != null
 
-    private fun addItem(key: String, iconRes: Int, withText: Boolean, endMarginPx: Int = 18): View {
+    private fun addItem(key: String, iconRes: Int, withText: Boolean, endMarginPx: Int = 14): View {
         val icon = ImageView(context).apply {
-            layoutParams = LinearLayout.LayoutParams(px(26), px(26))
+            layoutParams = LinearLayout.LayoutParams(px(24), px(24))
             scaleType = ImageView.ScaleType.FIT_CENTER
             setImageResource(iconRes)
             // 统一用 tintList：setImageResource 换图后仍保持着色，避免偶发「图标变全白」

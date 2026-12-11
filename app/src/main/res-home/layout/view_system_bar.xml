@@ -46,10 +46,9 @@
         android:layout_marginStart="16px"
         android:includeFontPadding="false"
         android:maxLines="1"
-        android:paddingTop="5px"
         android:text="1月1日 周一"
         android:textColor="@color/foreground_secondary"
-        android:textSize="16px" />
+        android:textSize="20px" />
 
     <TextView
         android:id="@+id/sb_clock"
