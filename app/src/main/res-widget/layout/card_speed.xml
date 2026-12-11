@@ -1,23 +1,69 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 车速卡：所有内容合并到一个容器，整体水平垂直居中。
-     导航/巡航区（navi_panel）由 SpeedWidget 动态重建，
-     行序/字号/显隐由实例 config 驱动。层级：距离（最大）> 路名 > 提示信息。 -->
+<!-- 车速卡：三层结构，互不遮挡。
+     1) speed_block  核心车速（数字 + 单位/限速），永远在最上方，字号最大；
+     2) traffic_chip 路口灯态胶囊（红/黄/绿 + 倒计时，或前方剩余灯数），无数据时整块 GONE；
+     3) navi_panel   导航信息（转向 + 距离 / 路名 / 剩余 / 提示），由 SpeedWidget 按行序重建。
+     三层都用 wrap_content 垂直居中排布，卡片高度由最大内容决定，长路名 ellipsize 不挤压其它层。 -->
 <RelativeLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:padding="14px">
 
     <LinearLayout
-        android:layout_width="wrap_content"
+        android:id="@+id/card_stack"
+        android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_centerInParent="true"
         android:gravity="center_horizontal"
         android:orientation="vertical">
 
+        <!-- ① 核心车速区：动态渲染（速度 / 单位 / 限速），顺序与字号由实例配置驱动 -->
         <LinearLayout
-            android:id="@+id/navi_panel"
+            android:id="@+id/speed_block"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            android:gravity="center_horizontal"
+            android:orientation="vertical" />
+
+        <!-- ② 路口灯态胶囊：圆点 + 文本，颜色由灯态决定；无数据整块隐藏 -->
+        <LinearLayout
+            android:id="@+id/traffic_chip"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4px"
+            android:background="@drawable/bg_traffic_chip"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingStart="10px"
+            android:paddingTop="4px"
+            android:paddingEnd="12px"
+            android:paddingBottom="4px"
+            android:visibility="gone">
+
+            <View
+                android:id="@+id/traffic_dot"
+                android:layout_width="9px"
+                android:layout_height="9px"
+                android:background="@drawable/bg_traffic_dot" />
+
+            <TextView
+                android:id="@+id/tv_traffic_sec"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="7px"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:textColor="@color/foreground_secondary"
+                android:textSize="17px"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <!-- ③ 导航信息区：match_parent 宽 + 子项居中，路名才能真正按卡片宽度省略而不是被裁掉 -->
+        <LinearLayout
+            android:id="@+id/navi_panel"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6px"
             android:gravity="center_horizontal"
             android:orientation="vertical"
             android:visibility="gone">
@@ -49,18 +95,18 @@
                     android:textStyle="bold" />
             </LinearLayout>
 
-            <!-- 路名 -->
+            <!-- 路名：限宽 + 最多两行，长路名省略，避免把卡片撑变形或压住其它层 -->
             <TextView
                 android:id="@+id/tv_navi_road"
-                android:layout_width="wrap_content"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="6px"
                 android:ellipsize="end"
                 android:gravity="center"
                 android:includeFontPadding="false"
-                android:maxLines="1"
+                android:maxLines="2"
                 android:textColor="@color/foreground"
-                android:textSize="24px"
+                android:textSize="22px"
                 android:textStyle="bold" />
 
             <!-- 终点名称（secondary） -->

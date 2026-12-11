@@ -1,5 +1,6 @@
 package com.android.launcher37
 import com.android.launcher37.navi.AmapNaviListener
+import com.android.launcher37.navi.BaiduNaviProbe
 import com.android.launcher37.navi.NaviSource
 import com.android.launcher37.navi.SpeedSource
 import com.android.launcher37.navi.WeCarNaviListener
@@ -24,6 +25,9 @@ class LauncherApp : Application() {
         // 腾讯地图车机版广播（自有 action，字段与高德不同）：先按「全量抓取 + 宽松映射」接入，
         // 打开 Prefs.navi_probe 时把每条广播的 extras 打进日志，用于定型字段后接到导航卡
         WeCarNaviListener.start(this)
+        // 百度地图车机版没有导航广播，只有 AIDL（IMapAutoAPIService 的 JSON 命令通道）：
+        // 先起一个探针把接口描述符与试探命令的返回打出来，协议确认后再接线
+        BaiduNaviProbe.start(this)
         // 多实例 Widget 共享的系统资源客户端：attach 上下文后由首/末监听者惰性启停，
         // 避免同类多实例时重复 bindService / registerReceiver / 轮询
         SpeedSource.attach(this)

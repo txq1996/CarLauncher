@@ -42,6 +42,10 @@ class SpeedWidget(activity: Activity, spec: WidgetSpec) : WidgetView(activity, s
 
     // ── view 引用（card_speed.xml 固定行） ──────────────
     private lateinit var mPanel: LinearLayout
+    private lateinit var mSpeedBlock: LinearLayout
+    private lateinit var mTrafficChip: LinearLayout
+    private lateinit var mTrafficDot: android.view.View
+    private lateinit var mTvTrafficSec: TextView
     private lateinit var mRowTurn: LinearLayout
     private lateinit var mRowEta: LinearLayout
     private lateinit var mIvTurnIcon: ImageView
@@ -64,14 +68,23 @@ class SpeedWidget(activity: Activity, spec: WidgetSpec) : WidgetView(activity, s
     private var mTvSpeed: TextView? = null
     private var mTvKm: TextView? = null
     private var mTvLimit: TextView? = null
-    private var mTvTrafficSec: TextView? = null
     private var mSpeedUnitRow: LinearLayout? = null
     private var mShownSpeed: Int = 0
     private var mLimitKmh: Int = 0
     private var mSpeedText: String = "0"
     private var mLimitText: String = ""
-    private var mTrafficText: String = "--"
+    private var mTrafficText: String = ""
     private var mTrafficColor: Int = 0
+
+    // ── 路口灯态状态（高德 60073 + 腾讯 2002 合并） ──────
+    /** 灯色：1 红 / 4 绿 / 2 黄 / 0 未知 */
+    private var mLightStatus: Int = 0
+    /** 倒计时秒（-1 = 无倒计时能力） */
+    private var mLightCountdown: Int = -1
+    /** 前方剩余红绿灯数（-1 = 未知） */
+    private var mRemainLights: Int = -1
+    /** 是否超速（腾讯 2002 rg_on_over_speed） */
+    private var mOverSpeed: Boolean = false
 
     // ── 导航面板状态（原 NaviPanelDelegate） ────────────
     private var mLastStructureSig: String? = null
@@ -79,6 +92,10 @@ class SpeedWidget(activity: Activity, spec: WidgetSpec) : WidgetView(activity, s
     override fun onBind() {
         setCardBackground(true)
         mPanel = findViewById(R.id.navi_panel)
+        mSpeedBlock = findViewById(R.id.speed_block)
+        mTrafficChip = findViewById(R.id.traffic_chip)
+        mTrafficDot = findViewById(R.id.traffic_dot)
+        mTvTrafficSec = findViewById(R.id.tv_traffic_sec)
         mRowTurn = findViewById(R.id.navi_row_turn)
         mRowEta = findViewById(R.id.navi_row_eta)
         mIvTurnIcon = findViewById(R.id.iv_turn_icon)
@@ -187,8 +204,10 @@ class SpeedWidget(activity: Activity, spec: WidgetSpec) : WidgetView(activity, s
 
         val tsPrefix = "ts_navi_"
         val showPrefix = "show_navi_"
+        // traffic 不再是「大号倒计时数字」，而是胶囊内的小字，默认 17px 并限幅，
+        // 避免旧配置里 36px 的字号把胶囊撑爆、文字被裁
         val defaults = mapOf(
-            "speed" to 110, "speed_unit" to 20, "limit" to 17, "traffic" to 36
+            "speed" to 110, "speed_unit" to 20, "limit" to 17, "traffic" to 17
         )
 
         val shown = ArrayList<Pair<String, Int>>()
@@ -205,12 +224,13 @@ class SpeedWidget(activity: Activity, spec: WidgetSpec) : WidgetView(activity, s
         mSpeedSig = sig.toString()
 
         removeSpeedViews()
+        var trafficFontPx = 17
         for ((key, fontPx) in shown) {
             when (key) {
                 "speed" -> {
                     val tv = createSpeedTextView(fontPx)
                     mTvSpeed = tv
-                    mPanel.addView(tv, 0)
+                    mSpeedBlock.addView(tv, 0)
                 }
                 "speed_unit" -> {
                     val tv = createUnitTextView(fontPx)
@@ -222,37 +242,32 @@ class SpeedWidget(activity: Activity, spec: WidgetSpec) : WidgetView(activity, s
                     mTvLimit = tv
                     getOrCreateSpeedUnitRow().addView(tv)
                 }
-                "traffic" -> {
-                    val tv = createTrafficTextView(fontPx)
-                    mTvTrafficSec = tv
-                    mPanel.addView(tv)
-                }
+                // 灯态不再是动态 TextView：固定胶囊在布局里，这里只应用字号（限幅 12~20）
+                "traffic" -> trafficFontPx = fontPx.coerceIn(12, 20)
             }
         }
+        mTvTrafficSec?.setTextSize(TypedValue.COMPLEX_UNIT_PX, trafficFontPx.toFloat())
         mSpeedUnitRow?.let { row ->
             if (row.childCount > 0 && row.parent == null) {
                 val idx = if (mTvSpeed != null) 1 else 0
-                mPanel.addView(row, idx)
+                mSpeedBlock.addView(row, idx)
             }
         }
         mTvSpeed?.text = mSpeedText
         mTvSpeed?.setTextColor(getSpeedColor())
         mTvLimit?.text = mLimitText
         mTvLimit?.setTextColor(getLimitColor())
-        mTvTrafficSec?.text = mTrafficText
-        if (mTrafficColor != 0) mTvTrafficSec?.setTextColor(mTrafficColor)
+        updateTrafficChip()
     }
 
     private fun removeSpeedViews() {
-        mTvSpeed?.let { mPanel.removeView(it) }
+        mTvSpeed?.let { mSpeedBlock.removeView(it) }
         mTvSpeed = null
         mTvKm = null
         mTvLimit = null
-        mTvTrafficSec?.let { mPanel.removeView(it) }
-        mTvTrafficSec = null
         mSpeedUnitRow?.let {
             it.removeAllViews()
-            mPanel.removeView(it)
+            mSpeedBlock.removeView(it)
         }
         mSpeedUnitRow = null
     }
@@ -303,26 +318,68 @@ class SpeedWidget(activity: Activity, spec: WidgetSpec) : WidgetView(activity, s
         ).apply { marginStart = Ui.dp(activity, 8) }
     }
 
-    private fun createTrafficTextView(fontPx: Int): TextView = TextView(activity).apply {
-        setTextSize(TypedValue.COMPLEX_UNIT_PX, fontPx.toFloat())
-        setTextColor(activity.resources.getColor(R.color.foreground_secondary, activity.theme))
-        text = mTrafficText
-        includeFontPadding = false
-        maxLines = 1
-        paint.isFakeBoldText = true
-        layoutParams = LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT
-        ).apply { topMargin = Ui.dp(activity, 4) }
+    /**
+     * 路口灯态胶囊：把「灯色 + 倒计时」与「前方剩余灯数」合并成一条信息，无数据时整块隐藏。
+     *
+     * 数据来源与优先级：
+     * 1. 高德 60073：有颜色 + 秒级倒计时（最准，导航到路口时才有）；
+     * 2. 腾讯 2002：只有 `rg_on_remain_traffic_light`（前方还剩几个灯），退化为计数展示。
+     *
+     * 文案：有倒计时 → 「红灯 24s」/「绿灯 9s」/「黄灯 3s」；
+     *       只有灯数   → 「前方 3 个红绿灯」。
+     */
+    private fun updateTrafficChip() {
+        if (!::mTrafficChip.isInitialized) return
+        val hasCountdown = mLightCountdown >= 0
+        val hasCount = mRemainLights >= 0
+        if (!hasCountdown && !hasCount) {
+            mTrafficChip.visibility = android.view.View.GONE
+            return
+        }
+        mTrafficChip.visibility = android.view.View.VISIBLE
+
+        val color = when {
+            hasCountdown && mLightStatus == 1 -> activity.getColor(R.color.trafficRed)
+            hasCountdown && mLightStatus == 4 -> activity.getColor(R.color.trafficGreen)
+            hasCountdown -> activity.getColor(R.color.trafficYellow)
+            else -> activity.getColor(R.color.foreground_secondary)
+        }
+        val text = when {
+            hasCountdown -> {
+                val name = when (mLightStatus) {
+                    1 -> "红灯"
+                    4 -> "绿灯"
+                    2 -> "黄灯"
+                    else -> "路口"
+                }
+                "$name ${mLightCountdown}s"
+            }
+            else -> "前方 $mRemainLights 个红绿灯"
+        }
+        mTvTrafficSec.text = text
+        mTvTrafficSec.setTextColor(color)
+        // 圆点只表达灯色；纯计数态用次级色，避免和真实灯色混淆
+        mTrafficDot.backgroundTintList = android.content.res.ColorStateList.valueOf(
+            if (hasCountdown) color else activity.getColor(R.color.foreground_tertiary)
+        )
+    }
+
+    /** 灯态清零：仅清倒计时，保留腾讯的灯数（两者来源不同生命周期） */
+    private fun clearLightCountdown() {
+        mLightStatus = 0
+        mLightCountdown = -1
+        updateTrafficChip()
     }
 
     private fun getSpeedColor(): Int {
-        val over = mLimitKmh > 0 && mShownSpeed > displaySpeed(mLimitKmh)
+        // 超速：腾讯 2002 直接给 over_speed；高德没有该字段，用限速比较兜底
+        val over = mOverSpeed || (mLimitKmh > 0 && mShownSpeed > displaySpeed(mLimitKmh))
         return if (over) activity.resources.getColor(R.color.trafficRed)
         else activity.resources.getColor(R.color.foreground, activity.theme)
     }
 
     private fun getLimitColor(): Int {
-        val over = mLimitKmh > 0 && mShownSpeed > displaySpeed(mLimitKmh)
+        val over = mOverSpeed || (mLimitKmh > 0 && mShownSpeed > displaySpeed(mLimitKmh))
         return if (over) activity.resources.getColor(R.color.trafficRed)
         else activity.resources.getColor(R.color.foreground_secondary, activity.theme)
     }
@@ -387,22 +444,14 @@ class SpeedWidget(activity: Activity, spec: WidgetSpec) : WidgetView(activity, s
     }
 
     override fun onTrafficLight(info: AmapNaviListener.TrafficLightInfo) {
-        val color = when (info.status) {
-            1 -> activity.resources.getColor(R.color.trafficRed, activity.theme)
-            4 -> activity.resources.getColor(R.color.trafficGreen, activity.theme)
-            else -> activity.resources.getColor(R.color.trafficYellow, activity.theme)
-        }
-        mTrafficText = "${info.countdown}"
-        mTrafficColor = color
-        mTvTrafficSec?.setTextColor(color)
-        mTvTrafficSec?.text = mTrafficText
+        // 高德是唯一的「颜色 + 秒级倒计时」来源：状态变化立即刷新胶囊
+        mLightStatus = info.status
+        mLightCountdown = if (info.countdown > 0) info.countdown else -1
+        updateTrafficChip()
     }
 
     override fun onTrafficLightHidden() {
-        mTrafficText = "--"
-        mTrafficColor = activity.resources.getColor(R.color.foreground_secondary, activity.theme)
-        mTvTrafficSec?.setTextColor(mTrafficColor)
-        mTvTrafficSec?.text = mTrafficText
+        clearLightCountdown()
     }
 
     /** 显示域速度（mph 模式换算） */
@@ -430,14 +479,22 @@ class SpeedWidget(activity: Activity, spec: WidgetSpec) : WidgetView(activity, s
             mAmapSpeed = info.curSpeed
             applySpeed(resolveSpeed())
         }
+        // 灯态：腾讯只给「前方还剩几个灯」，作为高德倒计时的降级信息展示。
+        // 该信息已经由胶囊统一承载，导航行里不再重复渲染「剩N个红绿灯」。
+        mRemainLights = if (info.remainLightNum >= 0) info.remainLightNum else -1
+        mOverSpeed = info.overSpeed
         setLimit(if (info.limitedSpeed > 0) info.limitedSpeed else -1)
+        updateTrafficChip()
         setCruise(false)
         mPanel.visibility = View.VISIBLE
-        val ext = AmapNaviListener.NaviInfo(remainLightNum = if (info.remainLightNum > 0) info.remainLightNum else 0)
-        applyNaviOrder(false, ni, ext)
+        // 红绿灯只在胶囊显示（避免同一信息两处出现）；ext 仅用于 ETA/出口等其它行
+        applyNaviOrder(false, ni, AmapNaviListener.NaviInfo())
     }
 
     override fun onWeCarEnded() {
+        mRemainLights = -1
+        mOverSpeed = false
+        clearLightCountdown()
         // 腾讯导航结束：高德也没有导航数据时回落到巡航态
         if (AmapNaviListener.lastNaviInfo == null) onNaviStopped()
     }
