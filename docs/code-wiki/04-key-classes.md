@@ -14,7 +14,7 @@
 ### `LauncherActivity`（[LauncherActivity.kt](../../app/src/main/kotlin/com/android/launcher37/LauncherActivity.kt)）
 `Activity`，`singleTask`。
 - `onCreate`：HOME/Drawer 分发布局、装配 `PageHost`、初始化 `UpdateDelegate`。
-- 关键成员：`playingPkgs()` / `vdPkgs()`（供 `MemoryCleaner` 保护集合）、`applyStatusBarVisibility`、`exitDesign`。
+- 关键成员：`playingPkgs()` / `vdPkgs()`（供 `MemoryCleaner` 保护集合）、`hideSystemBars`、`applyStatusBarTheme`、`exitDesign`。
 - 生命周期：`onDestroy` 销毁当前 `PageHost` 并清理 Widget。
 
 ---
@@ -24,7 +24,7 @@
 ### `PageHost`（[PageHost.kt](../../app/src/main/kotlin/com/android/launcher37/home/widget/PageHost.kt)）
 管理单页 widget 组，桥接 Activity 与 `WidgetHost`。
 - `install(designRequested)`：加载 `LayoutRepository.loadActive` 布局，无则用默认，`rebuild(layout, designRequested)`。
-- `isDesignMode` / `onDesignerExit` / `onToggleStatusBar` 回调。
+- `isDesignMode` / `onDesignerExit` 回调。
 
 ### `WidgetHost`（[WidgetHost.kt](../../app/src/main/kotlin/com/android/launcher37/home/widget/WidgetHost.kt)）
 私有构造，单页容器。`companion.instance`：当前设计目标 host（静态，开发者用）。
@@ -46,7 +46,7 @@
 - `WidgetSpec(id,type,x,y,w,h,visible,config)`：绝对定位数据模型。`config` 为 key→value 字符串。
 - `WidgetTypes`：`time/lyrics/speed/vd/applist` 常量 + `CATALOG`（设计器添加列表）。
 - `CFG_VD_PKG = "pkg"`：VD 绑定包名 key。
-- `HomeLayout(version,screenWidth,screenHeight,widgets,gap,margin,hideStatusBar)`：单页完整布局。
+- `HomeLayout(version,screenWidth,screenHeight,widgets,gap,margin,hideStatusBar)`：单页完整布局（`hideStatusBar` 为旧版字段，保留兼容，当前固定显示自绘顶栏）。
 - `NamedLayout(name,pages)`：命名布局 = 名称 + 多页。
 
 ### `WidgetProp`（[WidgetProp.kt](../../app/src/main/kotlin/com/android/launcher37/home/widget/WidgetProp.kt)）
@@ -122,7 +122,7 @@
 ## 6. 数据 / 动作（`data`）
 
 ### `Store`（object，[Store.kt](../../app/src/main/kotlin/com/android/launcher37/data/Store.kt)）
-- 标识 `pkg/cls`；`pkgOf(id)` / `label` / `icon`（LRU 缓存）+ `normalizedIcon/Glyph/Split/Emoji`。
+- 标识 `pkg/cls`；`pkgOf(id)` / `label` / `icon`（LRU 缓存）+ `normalizedIcon/Glyph/Split`（Glyph 走自绘矢量 + 色块）。
 - `launchApp(c, id)`：若目标是 VDWidget 承载的 App 且任务在 VD 上，先 `expandVdToFullscreen` 全屏再启动。
 - `launchSplit(c, leftId, rightId)`：发 `com.syu.splitscreenbutton` 广播 + 反射 `resizeDockedStack`（默认比例 65%）。
 - 抽屉持久化：`drawerOrder` / `drawerHidden` + 保存。

@@ -145,7 +145,6 @@ class WidgetHost private constructor(
             WidgetTypes.SPEED -> SpeedWidget(activity, spec)
             WidgetTypes.VD -> VdWidget(activity, spec)
             WidgetTypes.APPLIST -> AppListWidget(activity, spec)
-            WidgetTypes.STATUS_BAR -> StatusBarWidget(activity, spec)
             else -> return null
         }
         // 设计模式下装配（进入设计器/设计模式内打开布局）：VD 保持休眠不挂 surface

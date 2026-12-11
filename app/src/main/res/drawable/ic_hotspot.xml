@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 热点 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="@android:color/transparent"
+        android:pathData="M12,9.6a2.4,2.4 0 1 0 0,4.8 2.4,2.4 0 0 0 0,-4.8zM7.8,7.8a6,6 0 0 0 0,8.4M16.2,7.8a6,6 0 0 1 0,8.4M4.6,4.6a10.4,10.4 0 0 0 0,14.8M19.4,4.6a10.4,10.4 0 0 1 0,14.8"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="1.8" />
+</vector>

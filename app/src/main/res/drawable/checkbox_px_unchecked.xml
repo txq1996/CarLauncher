@@ -5,5 +5,5 @@
     <size android:width="28px" android:height="28px" />
     <corners android:radius="6px" />
     <solid android:color="@android:color/transparent" />
-    <stroke android:width="3px" android:color="@color/foreground_secondary" />
+    <stroke android:width="2px" android:color="@color/foreground_tertiary" />
 </shape>

@@ -1,18 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- 选择器行（应用/音乐/分屏）：44px 图标 + 19px 文案 -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:gravity="center_vertical"
     android:orientation="horizontal"
-    android:paddingBottom="12px"
-    android:paddingEnd="18px"
     android:paddingStart="18px"
-    android:paddingTop="12px">
+    android:paddingTop="10px"
+    android:paddingEnd="18px"
+    android:paddingBottom="10px">
 
     <ImageView
         android:id="@+id/app_icon"
-        android:layout_width="48px"
-        android:layout_height="48px" />
+        android:layout_width="44px"
+        android:layout_height="44px" />
 
     <TextView
         android:id="@+id/app_name"
@@ -22,5 +23,5 @@
         android:ellipsize="end"
         android:maxLines="1"
         android:textColor="@color/foreground"
-        android:textSize="22px" />
+        android:textSize="19px" />
 </LinearLayout>

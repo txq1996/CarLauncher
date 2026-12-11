@@ -9,15 +9,13 @@ import android.view.View
 import android.widget.FrameLayout
 import android.widget.Toast
 import com.android.launcher37.util.Dbg
-import com.android.launcher37.util.Prefs
-import com.android.launcher37.SettingsActivity
 
 /**
  * 主页单页容器门面：管理一个 [WidgetHost] + 设计模式 + 命名布局持久化。
  *
  * - 数据：激活的 [NamedLayout]（经典布局为代码默认模板，可修改持久化）→ 创建单个 WidgetHost
  * - 设计模式编辑该页 Widget；工具栏动作在此统一实现；布局增删改/切换在设置页布局管理
- * - 持久化：拖动/缩放/增删等变更经 [persistAll] 只标脏，仅「💾保存」按钮落盘；
+ * - 持久化：拖动/缩放/增删等变更经 [persistAll] 只标脏，仅「保存」按钮落盘；
  *   未保存退出设计器时从盘上重载丢弃草稿
  * - 聚合生命周期 / VD 查询，供 Store/DrawerOverlay 等无 Activity 调用方使用
  */
@@ -43,7 +41,6 @@ class PageHost(
     var isDesignMode: Boolean = false
         private set
     var onDesignerExit: (() -> Unit)? = null
-    var onToggleStatusBar: (() -> Unit)? = null
 
     init {
         instance = this
@@ -65,6 +62,11 @@ class PageHost(
         findViewById(R.id.btn_design_del)?.setOnClickListener { host?.currentDesigner?.deleteSelected() }
         findViewById(R.id.btn_design_props)?.setOnClickListener { host?.currentDesigner?.showPropsDialog() }
         findViewById(R.id.btn_design_save)?.setOnClickListener { saveLayout() }
+        // 矢量图标固有 24dp：缩到 13px 以适配 30px 高的胶囊按钮
+        val iconPx = Ui.dp(activity, 13)
+        for (id in intArrayOf(R.id.btn_design_add, R.id.btn_design_del, R.id.btn_design_props, R.id.btn_design_save)) {
+            (findViewById(id) as? android.widget.TextView)?.let { Ui.scaleStartIcon(it, iconPx) }
+        }
     }
 
     private fun findViewById(id: Int): View? = activity.findViewById(id)
@@ -99,13 +101,6 @@ class PageHost(
         if (isDesignMode) h.enterDesignMode()
         // 音乐/车速等业务监听随装配启动（start/stop 与 Activity 生命周期配对）
         h.startAll()
-        // 布局自带状态栏显隐（每布局独立）：与全局开关不同步时应用
-        val sp = Prefs.of(activity)
-        if (sp.getBoolean(SettingsActivity.KEY_HIDE_STATUS_BAR, false) != layout.hideStatusBar) {
-            sp.edit().putBoolean(SettingsActivity.KEY_HIDE_STATUS_BAR, layout.hideStatusBar).apply()
-            onToggleStatusBar?.invoke()
-            container.post { host?.reflow() }
-        }
     }
 
     // ── 生命周期 / 聚合（与旧 WidgetHost 方法名一致） ──
@@ -182,16 +177,14 @@ class PageHost(
 
     // ── 持久化 ───────────────────────────────────────
 
-    // 拖动/缩放的高频变更只标脏，不写盘；仅「💾保存」按钮才落盘，其余情况不保存
+    // 拖动/缩放的高频变更只标脏，不写盘；仅「保存」按钮才落盘，其余情况不保存
     private var mDirty = false
 
     private fun doPersist() {
         val name = LayoutRepository.activeName(activity)
         val layout = host?.snapshotLayout() ?: return
-        // 状态栏显隐为全局 SP 运行态，保存布局时一并记录（每布局独立恢复）
-        val hide = Prefs.of(activity).getBoolean(SettingsActivity.KEY_HIDE_STATUS_BAR, false)
-        Dbg.i(TAG) { "doPersist layout=$name widgets=${layout.widgets.size} hideStatusBar=$hide" }
-        LayoutRepository.save(activity, NamedLayout(name, layout.copy(hideStatusBar = hide)))
+        Dbg.i(TAG) { "doPersist layout=$name widgets=${layout.widgets.size}" }
+        LayoutRepository.save(activity, NamedLayout(name, layout))
     }
 
     /** 布局变更通知（拖动/缩放实时调用）：仅标脏 */

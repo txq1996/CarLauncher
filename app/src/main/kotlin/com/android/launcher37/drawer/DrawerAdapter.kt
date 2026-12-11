@@ -33,19 +33,19 @@ internal class DrawerAdapter(
 
     init {
         val tSettings = TAG_SETTINGS
-        labels.add("桌面设置"); icons.add(Store.normalizedEmoji(context, MapFeature.SETTINGS_EMOJI)); tags.add(tSettings)
+        labels.add("桌面设置"); icons.add(MapFeature.icon(context, MapFeature.SETTINGS)); tags.add(tSettings)
         val tHome = TAG_HOME
-        labels.add("回家"); icons.add(Store.normalizedEmoji(context, MapFeature.HOME_EMOJI)); tags.add(tHome)
+        labels.add("回家"); icons.add(MapFeature.icon(context, MapFeature.HOME)); tags.add(tHome)
         val tCompany = TAG_COMPANY
-        labels.add("公司"); icons.add(Store.normalizedEmoji(context, MapFeature.COMPANY_EMOJI)); tags.add(tCompany)
+        labels.add("公司"); icons.add(MapFeature.icon(context, MapFeature.COMPANY)); tags.add(tCompany)
         val tClean = TAG_CLEAN
-        labels.add("清理"); icons.add(Store.normalizedEmoji(context, MapFeature.CLEAN_EMOJI)); tags.add(tClean)
+        labels.add("清理"); icons.add(MapFeature.icon(context, MapFeature.CLEAN)); tags.add(tClean)
         val tSplit = TAG_SPLIT_NEW
-        labels.add("分屏"); icons.add(Store.normalizedEmoji(context, MapFeature.SPLIT_EMOJI)); tags.add(tSplit)
+        labels.add("分屏"); icons.add(MapFeature.icon(context, MapFeature.SPLIT)); tags.add(tSplit)
         val tGohome = TAG_GOHOME
-        labels.add("返回主页"); icons.add(Store.normalizedEmoji(context, MapFeature.GOHOME_EMOJI)); tags.add(tGohome)
+        labels.add("返回主页"); icons.add(MapFeature.icon(context, MapFeature.GOHOME)); tags.add(tGohome)
         val tRestart = TAG_RESTART
-        labels.add("重启桌面"); icons.add(Store.normalizedEmoji(context, MapFeature.RESTART_EMOJI)); tags.add(tRestart)
+        labels.add("重启桌面"); icons.add(MapFeature.icon(context, MapFeature.RESTART)); tags.add(tRestart)
         // 已保存布局（内置 + 用户）：点击切换桌面布局
         for (name in LayoutRepository.listNames(context)) {
             labels.add(name)

@@ -6,6 +6,7 @@ import com.android.launcher37.drawer.AppDrawer
 import com.android.launcher37.util.IconCache
 import com.android.launcher37.drawer.DrawerService
 import com.android.launcher37.util.Prefs
+import com.android.launcher37.util.SystemBars
 import com.android.launcher37.util.ThemeMode
 
 import android.app.Activity
@@ -86,12 +87,9 @@ class LauncherActivity : Activity() {
         val container = findViewById<android.widget.FrameLayout>(R.id.widget_container)
         host = PageHost(this, container)
         host?.onDesignerExit = { exitDesign() }
-        host?.onToggleStatusBar = { applyStatusBarVisibility() }
-        // 状态栏显隐必须在容器首次布局前生效：install 以容器尺寸为画布坐标系，
-        // 若 FLAG_FULLSCREEN 晚于首次布局（原实现挂在装配之后），开机时状态栏是否已
-        // 显示取决于 SystemUI 与本进程的就绪顺序（随机）→ 画布比稳定态矮一个状态栏
-        // 高度，全高组件被 clampSpec 压矮且不可恢复 → 重启后布局高度有概率变化
-        applyStatusBarVisibility()
+        // 系统状态栏必须在本 Activity 首帧前隐藏：画布高度 = 40px 顶栏之外的全部空间，
+        // 若系统栏晚于首次布局才消失，画布会比稳定态矮一截，全高组件被 clamp 压矮。
+        hideSystemBars()
         // PageHost.instance（companion）即全局入口：Store/DrawerOverlay 等无 Activity
         // 调用方经它查询 VD 绑定；销毁路径由 PageHost.destroyAll 维护
         update = UpdateDelegate(application, this)
@@ -269,9 +267,8 @@ class LauncherActivity : Activity() {
         super.onConfigurationChanged(newConfig)
         // 系统日夜翻转时框架可能以系统配置刷新本 Activity 资源：强制模式下把夜位改回
         ThemeMode.reassert(this)
-        // uiMode 切换不重建 Activity：重读状态栏主题 + 通知全部 Widget 重读日/夜色
-        applyStatusBarVisibility()
-        applySystemBarTheme()
+        // uiMode 切换不重建 Activity：顶栏重取配色 + 通知全部 Widget 重读日/夜色
+        applyStatusBarTheme()
         // 桌面根布局背景重读日/夜色（已 inflate 的背景不会随配置自动更新）
         (findViewById<ViewGroup>(android.R.id.content))?.getChildAt(0)
             ?.setBackgroundColor(resources.getColor(R.color.background, theme))
@@ -284,40 +281,15 @@ class LauncherActivity : Activity() {
         super.applyOverrideConfiguration(overrideConfiguration)
     }
 
-    private fun applyStatusBarVisibility() {
-        val hide = Prefs.of(this).getBoolean(SettingsActivity.KEY_HIDE_STATUS_BAR, false)
-        if (hide) {
-            window.addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN)
-        } else {
-            window.clearFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN)
-            window.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS)
-        }
-        applySystemBarTheme()
+    /** 隐藏系统状态栏/导航栏（本项目改用自绘 40px 顶栏），并让顶栏重取日/夜配色 */
+    private fun hideSystemBars() {
+        SystemBars.hide(this)
+        applyStatusBarTheme()
     }
 
-    /** 状态栏配色跟日夜主题（uiMode 切换不重建 Activity，必须每次同步）；
-     *  设置开启"状态栏纯黑"时始终纯黑（关闭透明），图标用夜色（白色）保证对比 */
-    private fun applySystemBarTheme() {
-        val opaque = Prefs.of(this).getBoolean(SettingsActivity.KEY_OPAQUE_STATUS_BAR, false)
-        val bg = if (opaque) android.graphics.Color.BLACK else resources.getColor(R.color.background, theme)
-        window.statusBarColor = bg
-        val isLightBar = !opaque && (resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==
-            android.content.res.Configuration.UI_MODE_NIGHT_NO
-        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
-            val ctrl = window.insetsController
-            if (isLightBar) {
-                ctrl?.setSystemBarsAppearance(
-                    android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS,
-                    android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
-                )
-            } else {
-                ctrl?.setSystemBarsAppearance(0, android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS)
-            }
-        } else {
-            @Suppress("DEPRECATION")
-            window.decorView.systemUiVisibility =
-                if (isLightBar) android.view.View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR else 0
-        }
+    /** 顶栏配色跟随日/夜主题（uiMode 切换不重建 Activity，必须每次同步） */
+    private fun applyStatusBarTheme() {
+        findViewById<com.android.launcher37.home.SystemStatusBar>(R.id.system_bar)?.applyTheme()
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
@@ -326,10 +298,11 @@ class LauncherActivity : Activity() {
         if (!hasFocus || host == null) return
         // 主题模式自愈：首帧窗口派发的 merged configuration 可能以系统 uiMode 覆盖
         // onCreate 里的改写（CLEAR_TASK 重建实测如此），onWindowFocusChanged 在首帧
-        // 之后回调，夜位漂移时改回并按 onConfigurationChanged 同套逻辑刷新
+        // 之后回调，夜位漂移时改回并按 onConfigurationChanged 同套逻辑刷新。
+        // 同时重申系统栏隐藏：切前台 / 下拉通知后系统可能把状态栏重新放出来。
+        SystemBars.hide(this)
         if (ThemeMode.reassert(this)) {
-            applyStatusBarVisibility()
-            applySystemBarTheme()
+            applyStatusBarTheme()
             (findViewById<ViewGroup>(android.R.id.content))?.getChildAt(0)
                 ?.setBackgroundColor(resources.getColor(R.color.background, theme))
             host?.onThemeChange()
@@ -345,12 +318,15 @@ class LauncherActivity : Activity() {
 
     /**
      * 进入设计器：主页本身即画布（Widget 实时预览真实数据），显示悬浮工具栏。
-     * 不再强制全屏：画布尺寸与普通模式一致（状态栏显隐由设置页布局属性控制）。
+     * 画布尺寸与普通模式一致（顶栏固定 40px，不随设计模式增删）。
      */
     private fun enterDesign() {
         if (mDesignMode || host == null) return
         mDesignMode = true
-        applyStatusBarVisibility()
+        hideSystemBars()
+        // 工具栏占用顶栏这条 40px 带：隐藏时钟/状态条目，避免与工具栏文字叠压
+        findViewById<com.android.launcher37.home.SystemStatusBar>(R.id.system_bar)
+            ?.setChromeVisible(false)
         findViewById<View>(R.id.design_toolbar).visibility = View.VISIBLE
         host?.enterDesignMode()
     }
@@ -360,7 +336,9 @@ class LauncherActivity : Activity() {
         if (!mDesignMode) return
         mDesignMode = false
         findViewById<View>(R.id.design_toolbar).visibility = View.GONE
-        applyStatusBarVisibility()
+        findViewById<com.android.launcher37.home.SystemStatusBar>(R.id.system_bar)
+            ?.setChromeVisible(true)
+        hideSystemBars()
         // 退出设计器返回设置界面
         startActivity(android.content.Intent(this, SettingsActivity::class.java))
     }

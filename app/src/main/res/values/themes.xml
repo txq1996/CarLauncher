@@ -1,29 +1,30 @@
 <resources>
     <style name="Theme.Launcher37" parent="android:Theme.Material.Light.NoActionBar">
-        <!-- 窗口与状态栏 -->
+        <!-- 窗口与系统栏：不使用系统状态栏（桌面自绘 60px 顶栏），窗口全屏避免首帧多一条系统栏 -->
         <item name="android:windowBackground">@color/background</item>
         <item name="android:windowShowWallpaper">false</item>
-        <item name="android:windowDrawsSystemBarBackgrounds">true</item>
-        <item name="android:statusBarColor">@color/background</item>
-        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowFullscreen">true</item>
+        <item name="android:windowDrawsSystemBarBackgrounds">false</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
 
         <!--
-            framework 原生 Material 属性映射到 A_深灰蓝 palette：
+            framework 原生 Material 属性映射到本项目 palette：
             - colorPrimary = foreground_secondary（中性主色）
-            - colorAccent = foreground_secondary
+            - colorAccent = accent（选中/聚焦强调）
             - colorError = trafficRed（错误/超速与红绿灯同色）
             - colorBackground / windowBackground = background
-            - colorControlNormal / Activated / Highlight = foreground / foreground_secondary / surface_highlight
+            - colorControlNormal / Activated / Highlight = foreground / accent / surface_highlight
             layout 内直接 @color/* 引用 palette token。
         -->
         <item name="android:colorPrimary">@color/foreground_secondary</item>
         <item name="android:colorPrimaryDark">@color/foreground_secondary</item>
         <item name="android:colorSecondary">@color/foreground_tertiary</item>
-        <item name="android:colorAccent">@color/foreground_secondary</item>
+        <item name="android:colorAccent">@color/accent</item>
         <item name="android:colorError">@color/trafficRed</item>
         <item name="android:colorBackground">@color/background</item>
         <item name="android:colorControlNormal">@color/foreground</item>
-        <item name="android:colorControlActivated">@color/foreground_secondary</item>
+        <item name="android:colorControlActivated">@color/accent</item>
         <item name="android:colorControlHighlight">@color/surface_highlight</item>
     </style>
 
@@ -36,15 +37,32 @@
         <item name="android:windowAnimationStyle">@null</item>
     </style>
 
-    <!-- 设计器工具栏按钮：圆角胶囊（bg_design_btn），60×30px 居左上排列、字号 12px（activity_main.xml 引用） -->
-    <style name="DesignToolbarButton" parent="@android:style/Widget.Material.Button.Borderless">
-        <item name="android:layout_width">60px</item>
+    <!-- 设计器工具栏次级操作：30px 高胶囊，图标 13px（代码缩放）+ 12px 文案 -->
+    <style name="DesignToolbarButton">
+        <item name="android:layout_width">wrap_content</item>
         <item name="android:layout_height">30px</item>
-        <item name="android:minWidth">0px</item>
-        <item name="android:paddingStart">2px</item>
-        <item name="android:paddingEnd">2px</item>
+        <item name="android:layout_marginStart">1px</item>
+        <item name="android:layout_marginEnd">1px</item>
         <item name="android:background">@drawable/bg_design_btn</item>
-        <item name="android:textColor">@color/background</item>
+        <item name="android:clickable">true</item>
+        <item name="android:drawablePadding">4px</item>
+        <item name="android:drawableTint">@color/foreground_secondary</item>
+        <item name="android:focusable">true</item>
+        <item name="android:gravity">center</item>
+        <item name="android:includeFontPadding">false</item>
+        <item name="android:paddingStart">9px</item>
+        <item name="android:paddingEnd">10px</item>
+        <item name="android:textColor">@color/foreground</item>
         <item name="android:textSize">12px</item>
+    </style>
+
+    <!-- 设计器主操作（保存）：accent 实心胶囊 + 白字，视觉上明显高于其余操作 -->
+    <style name="DesignToolbarPrimary" parent="DesignToolbarButton">
+        <item name="android:layout_marginStart">4px</item>
+        <item name="android:background">@drawable/bg_design_primary</item>
+        <item name="android:drawableTint">@android:color/white</item>
+        <item name="android:paddingStart">12px</item>
+        <item name="android:paddingEnd">13px</item>
+        <item name="android:textColor">@android:color/white</item>
     </style>
 </resources>

@@ -1,10 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- 时间卡：单行/多行时间（格式与字号由实例 config 控制），整体居中 -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
-    android:layout_height="60px"
+    android:layout_height="match_parent"
     android:gravity="center"
     android:orientation="vertical"
-    android:padding="8px">
+    android:padding="10px">
 
     <TextView
         android:id="@+id/tv_time"
@@ -15,6 +16,6 @@
         android:maxLines="2"
         android:text="00:00"
         android:textColor="@color/foreground"
-        android:textSize="28px"
+        android:textSize="40px"
         android:textStyle="bold" />
 </LinearLayout>

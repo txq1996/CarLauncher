@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- 车速卡：所有内容合并到一个容器，整体水平垂直居中。
      导航/巡航区（navi_panel）由 SpeedWidget 动态重建，
-     行序/字号/显隐由实例 config 驱动。 -->
+     行序/字号/显隐由实例 config 驱动。层级：距离（最大）> 路名 > 提示信息。 -->
 <RelativeLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
-    android:layout_height="0px"
-    android:layout_weight="1">
+    android:layout_height="match_parent"
+    android:padding="14px">
 
     <LinearLayout
         android:layout_width="wrap_content"
@@ -32,8 +32,8 @@
 
                 <ImageView
                     android:id="@+id/iv_turn_icon"
-                    android:layout_width="48px"
-                    android:layout_height="48px"
+                    android:layout_width="52px"
+                    android:layout_height="52px"
                     android:scaleType="fitCenter"
                     android:src="@drawable/navinfo_icon9" />
 
@@ -41,35 +41,35 @@
                     android:id="@+id/tv_navi_dist"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginStart="12px"
+                    android:layout_marginStart="14px"
                     android:includeFontPadding="false"
                     android:maxLines="1"
                     android:textColor="@color/foreground"
-                    android:textSize="36px"
+                    android:textSize="40px"
                     android:textStyle="bold" />
             </LinearLayout>
 
-            <!-- 路名（26px） -->
+            <!-- 路名 -->
             <TextView
                 android:id="@+id/tv_navi_road"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="4px"
-                android:includeFontPadding="false"
+                android:layout_marginTop="6px"
                 android:ellipsize="end"
                 android:gravity="center"
+                android:includeFontPadding="false"
                 android:maxLines="1"
                 android:textColor="@color/foreground"
-                android:textSize="26px"
+                android:textSize="24px"
                 android:textStyle="bold" />
 
-            <!-- 终点名称（17px secondary） -->
+            <!-- 终点名称（secondary） -->
             <TextView
                 android:id="@+id/tv_navi_dest"
                 style="@style/NaviHint"
                 android:textColor="@color/foreground_secondary" />
 
-            <!-- 以下 5 个均为 hint 层级（17px tertiary），共用 @style/NaviHint -->
+            <!-- 以下 5 个均为 hint 层级（tertiary），共用 @style/NaviHint -->
             <TextView android:id="@+id/tv_navi_eta_text" style="@style/NaviHint" />
             <TextView android:id="@+id/tv_navi_light_count" style="@style/NaviHint" />
             <TextView android:id="@+id/tv_navi_exit" style="@style/NaviHint" />
@@ -80,7 +80,7 @@
                 android:id="@+id/navi_row_eta"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="3px"
+                android:layout_marginTop="4px"
                 android:gravity="center_vertical"
                 android:orientation="horizontal">
 
@@ -91,16 +91,17 @@
                     android:includeFontPadding="false"
                     android:maxLines="1"
                     android:textColor="@color/foreground_tertiary"
-                    android:textSize="17px" />
+                    android:textSize="16px" />
+
                 <TextView
                     android:id="@+id/tv_navi_time"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginStart="14px"
+                    android:layout_marginStart="16px"
                     android:includeFontPadding="false"
                     android:maxLines="1"
                     android:textColor="@color/foreground_tertiary"
-                    android:textSize="17px" />
+                    android:textSize="16px" />
             </LinearLayout>
 
             <TextView android:id="@+id/tv_navi_alert" style="@style/NaviHint" />

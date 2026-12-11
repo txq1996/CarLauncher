@@ -94,12 +94,11 @@ object DrawerOverlay {
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
             )
         }
-        // 半透遮罩，点击关闭（无动画）；复用 foreground token + 30% 视图透明度（不新增颜色）
+        // 半透黑遮罩，点击关闭（无动画）。固定用黑色：foreground 在夜间是浅色，
+        // 拿它当遮罩会把背景提亮（反效果），故直接用 45% 黑
         val scrim = View(themed).apply {
-            setBackgroundColor(
-                themed.getColor(R.color.foreground)
-            )
-            alpha = 0.3f
+            setBackgroundColor(android.graphics.Color.BLACK)
+            alpha = 0.45f
             isClickable = true
             setOnClickListener { dismiss() }
         }

@@ -5,7 +5,10 @@
     android:background="@drawable/bg_drawer_cell"
     android:gravity="center"
     android:orientation="vertical"
-    android:padding="8px">
+    android:paddingStart="8px"
+    android:paddingTop="10px"
+    android:paddingEnd="8px"
+    android:paddingBottom="10px">
 
     <ImageView
         android:id="@+id/drawer_icon"
@@ -17,10 +20,11 @@
         android:id="@+id/drawer_label"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="6px"
+        android:layout_marginTop="8px"
         android:ellipsize="end"
         android:gravity="center"
+        android:includeFontPadding="false"
         android:maxLines="1"
         android:textColor="@color/foreground"
-        android:textSize="17px" />
+        android:textSize="15px" />
 </LinearLayout>

@@ -106,13 +106,14 @@ object LayoutRepository {
     // ── 单页工具（原样保留，供 builtin/迁移/加载复用） ─────
 
     /** 校正：屏幕尺寸变化按比例缩放；越界/小于最小尺寸的 widget 收回边界内。
-     *  同宽且高度差 ≤64px（状态栏显隐导致的画布微调）不缩放，避免控件被反复放大变形 */
+     *  同宽且高度差 ≤24px（极小的画布微调）不缩放，避免控件被反复放大变形；
+     *  超过 24px（如旧版 720 高画布 → 新版 660 高，顶部让出 60px 自绘状态栏）按比例重排。 */
     fun normalize(layout: HomeLayout, screenW: Int, screenH: Int): HomeLayout {
         if (layout.screenWidth <= 0 || layout.screenHeight <= 0 || layout.widgets.isEmpty()) {
             return layout.copy(screenWidth = screenW, screenHeight = screenH)
         }
         val drift = layout.screenWidth == screenW &&
-            kotlin.math.abs(layout.screenHeight - screenH) <= 64
+            kotlin.math.abs(layout.screenHeight - screenH) <= 24
         val rx = screenW.toFloat() / layout.screenWidth
         val ry = screenH.toFloat() / layout.screenHeight
         val scaled = layout.widgets.map { s ->
@@ -133,15 +134,18 @@ object LayoutRepository {
         )
     }
 
-    /** 无保存布局时的默认布局（取自"我的布局"）：左窄条应用列表（7 条，首条抽屉）/中 VD（默认高德）/右音乐卡 */
+    /** 无保存布局时的默认布局：左窄条应用列表（7 条，首条抽屉）/中 VD（默认高德）/右音乐卡。
+     *  坐标基于 60px 自绘顶栏之外的画布（1280×660），四边留 14px 安全边距、卡片间距 12px。 */
     fun defaultLayout(screenW: Int, screenH: Int): HomeLayout {
-        val pad = 10
-        val gap = 10
+        val pad = 14
+        val gap = 12
         val contentH = screenH - pad * 2
-        // 应用列表一条竖栏：仅比默认图标（48px）+ 内边距（8px×2）略宽
-        val leftW = 76
-        val rightW = 300
-        val midW = screenW - pad * 2 - leftW - rightW - gap * 2
+        // 应用列表一条竖栏：仅比默认图标（48px）+ 内边距（8px×2）+ 文字略宽
+        val leftW = 96
+        // 右栏按屏宽收缩：模拟器/车机上报的宽度可能不是 1280（横竖屏判定不一致），
+        // 这里保证三栏在任何横屏宽度下都有正值可用，不产生负宽/重叠
+        val rightW = minOf(316, (screenW * 0.26f).toInt().coerceAtLeast(220))
+        val midW = (screenW - pad * 2 - leftW - rightW - gap * 2).coerceAtLeast(240)
         val nextId = intArrayOf(1)
         fun spec(type: String, x: Int, y: Int, w: Int, h: Int, cfg: Map<String, String> = emptyMap()) =
             WidgetSpec(nextId[0]++, type, x, y, w, h, true, cfg)
@@ -160,14 +164,15 @@ object LayoutRepository {
             spec(WidgetTypes.LYRICS, rightX, pad, rightW, contentH, mapOf(
                 LyricsWidget.CFG_MUSIC_PKG to "com.tencent.qqmusiccar",
                 LyricsWidget.CFG_LINES to "10",
-                LyricsWidget.CFG_SIZE_CUR to "16",
-                LyricsWidget.CFG_SIZE_OTHER to "15",
-                LyricsWidget.CFG_SIZE_TIME to "15",
+                LyricsWidget.CFG_SIZE_CUR to "18",
+                LyricsWidget.CFG_SIZE_OTHER to "16",
+                LyricsWidget.CFG_SIZE_TRACK to "24",
+                LyricsWidget.CFG_SIZE_TIME to "13",
                 LyricsWidget.CFG_SIZE_ARTIST to "15",
                 LyricsWidget.CFG_GAP to "10"
             ))
         )
-        return HomeLayout(HomeLayout.CURRENT_VERSION, screenW, screenH, widgets, gap = 10, margin = 10)
+        return HomeLayout(HomeLayout.CURRENT_VERSION, screenW, screenH, widgets, gap = gap, margin = pad)
     }
 
     // ── JSON ─────────────────────────────────────────

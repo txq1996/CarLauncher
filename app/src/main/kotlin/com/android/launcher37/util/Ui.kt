@@ -25,6 +25,20 @@ object Ui {
     fun dp(context: Context, value: Int): Int =
         (value * context.resources.displayMetrics.density).roundToInt()
 
+    /**
+     * 把 TextView 的 start 图标缩放到 [sizePx]。
+     *
+     * 矢量图固有尺寸是 24dp，直接放进 30px 高的胶囊按钮会顶满高度；
+     * 统一在代码里设 bounds，保证工具栏/操作条图标大小一致。
+     */
+    @JvmStatic
+    fun scaleStartIcon(tv: android.widget.TextView, sizePx: Int) {
+        val d = tv.compoundDrawablesRelative
+        val left = d.getOrNull(0) ?: return
+        left.setBounds(0, 0, sizePx, sizePx)
+        tv.setCompoundDrawablesRelative(left, d.getOrNull(1), d.getOrNull(2), d.getOrNull(3))
+    }
+
     /** 回桌面：`ACTION_MAIN + CATEGORY_HOME + NEW_TASK`（本 launcher 即 HOME 应用） */
     @JvmStatic
     fun goHome(context: Context) {

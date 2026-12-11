@@ -82,11 +82,11 @@ class LyricsWidget(activity: Activity, spec: WidgetSpec) : WidgetView(activity, 
 
     // 行数/字号/间距（读实例 config，属性面板调整后实时重建）
     private val lineCount: Int get() = cfgInt(CFG_LINES, 10)
-    private val curSize: Int get() = cfgInt(CFG_SIZE_CUR, 20)
-    private val otherSize: Int get() = cfgInt(CFG_SIZE_OTHER, 15)
-    private val trackSize: Int get() = cfgInt(CFG_SIZE_TRACK, 20)
-    private val artistSize: Int get() = cfgInt(CFG_SIZE_ARTIST, 14)
-    private val timeSize: Int get() = cfgInt(CFG_SIZE_TIME, 14)
+    private val curSize: Int get() = cfgInt(CFG_SIZE_CUR, 18)
+    private val otherSize: Int get() = cfgInt(CFG_SIZE_OTHER, 16)
+    private val trackSize: Int get() = cfgInt(CFG_SIZE_TRACK, 24)
+    private val artistSize: Int get() = cfgInt(CFG_SIZE_ARTIST, 15)
+    private val timeSize: Int get() = cfgInt(CFG_SIZE_TIME, 13)
     // 与属性面板 WidgetProp(CFG_GAP, ..., "7") 的缺省一致
     private val lineGap: Int get() = cfgInt(CFG_GAP, 7)
     private val lineSpacing: Int get() = cfgInt(CFG_LINE_SPACING, 7)
@@ -102,11 +102,11 @@ class LyricsWidget(activity: Activity, spec: WidgetSpec) : WidgetView(activity, 
             WidgetProp(CFG_SHOW_BAR, "显示进度", PropType.BOOL, "1"),
             WidgetProp(CFG_SHOW_LYRICS, "显示歌词", PropType.BOOL, "1"),
             WidgetProp(CFG_LINES, "歌词行数", PropType.INT, "10", min = 3, max = 15),
-            WidgetProp(CFG_SIZE_CUR, "当前句字号", PropType.INT, "20", min = 10, max = 50),
-            WidgetProp(CFG_SIZE_OTHER, "其他行字号", PropType.INT, "15", min = 10, max = 50),
-            WidgetProp(CFG_SIZE_TRACK, "歌名字号", PropType.INT, "20", min = 10, max = 50),
-            WidgetProp(CFG_SIZE_ARTIST, "作者字号", PropType.INT, "14", min = 10, max = 50),
-            WidgetProp(CFG_SIZE_TIME, "时间字号", PropType.INT, "14", min = 10, max = 50),
+            WidgetProp(CFG_SIZE_CUR, "当前句字号", PropType.INT, "18", min = 10, max = 50),
+            WidgetProp(CFG_SIZE_OTHER, "其他行字号", PropType.INT, "16", min = 10, max = 50),
+            WidgetProp(CFG_SIZE_TRACK, "歌名字号", PropType.INT, "24", min = 10, max = 50),
+            WidgetProp(CFG_SIZE_ARTIST, "作者字号", PropType.INT, "15", min = 10, max = 50),
+            WidgetProp(CFG_SIZE_TIME, "时间字号", PropType.INT, "13", min = 10, max = 50),
             WidgetProp(CFG_GAP, "内部间距", PropType.INT, "7", min = 0, max = 30),
             WidgetProp(CFG_LINE_SPACING, "歌词行距", PropType.INT, "7", min = 0, max = 30)
         )
@@ -174,6 +174,7 @@ class LyricsWidget(activity: Activity, spec: WidgetSpec) : WidgetView(activity, 
         }
         refreshAppBadge()
         applyControlTint()
+        applyCoverClip()
         buildLineViews()
     }
 
@@ -256,9 +257,9 @@ class LyricsWidget(activity: Activity, spec: WidgetSpec) : WidgetView(activity, 
         setCardBackground(true)
         buildLineViews()
         refreshLines()
-        for (id in intArrayOf(R.id.btn_lyrics_prev, R.id.btn_lyrics_play, R.id.btn_lyrics_next)) {
-            findViewById<ImageButton>(id)?.setBackgroundResource(R.drawable.bg_icon_btn)
-        }
+        findViewById<ImageButton>(R.id.btn_lyrics_prev)?.setBackgroundResource(R.drawable.bg_icon_btn)
+        findViewById<ImageButton>(R.id.btn_lyrics_next)?.setBackgroundResource(R.drawable.bg_icon_btn)
+        findViewById<ImageButton>(R.id.btn_lyrics_play)?.setBackgroundResource(R.drawable.bg_play_btn)
         applyControlTint()
         findViewById<android.widget.ProgressBar>(R.id.lyrics_progress)?.progressDrawable =
             activity.getDrawable(R.drawable.progress_music)
@@ -270,14 +271,26 @@ class LyricsWidget(activity: Activity, spec: WidgetSpec) : WidgetView(activity, 
         )
     }
 
-    /** 播放控制按钮图标着色：矢量图 fillColor 只在 inflate 时解析，日夜切换需重设 tint */
+    /** 播放控制按钮图标着色：主播放键为 accent 圆底 → 白色图标；上一曲/下一曲为主题前景色。
+     *  矢量图 fillColor 只在 inflate 时解析，日夜切换需重设 tint。 */
     private fun applyControlTint() {
-        val tint = android.content.res.ColorStateList.valueOf(
+        val fg = android.content.res.ColorStateList.valueOf(
             activity.resources.getColor(R.color.foreground, activity.theme)
         )
-        for (id in intArrayOf(R.id.btn_lyrics_prev, R.id.btn_lyrics_play, R.id.btn_lyrics_next)) {
-            findViewById<ImageButton>(id)?.imageTintList = tint
+        val white = android.content.res.ColorStateList.valueOf(android.graphics.Color.WHITE)
+        findViewById<ImageButton>(R.id.btn_lyrics_prev)?.imageTintList = fg
+        findViewById<ImageButton>(R.id.btn_lyrics_next)?.imageTintList = fg
+        findViewById<ImageButton>(R.id.btn_lyrics_play)?.imageTintList = white
+    }
+
+    /** 专辑封面圆角裁切（18px），与卡片圆角语言一致 */
+    private fun applyCoverClip() {
+        ivCover?.outlineProvider = object : android.view.ViewOutlineProvider() {
+            override fun getOutline(view: View, outline: android.graphics.Outline) {
+                outline.setRoundRect(0, 0, view.width, view.height, 18f)
+            }
         }
+        ivCover?.clipToOutline = true
     }
 
     // ── 绑定 / 唤醒（绑定存实例 config；未绑定时默认 QQ 音乐车机版） ──

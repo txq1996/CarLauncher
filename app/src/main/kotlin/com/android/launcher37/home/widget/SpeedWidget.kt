@@ -91,6 +91,11 @@ class SpeedWidget(activity: Activity, spec: WidgetSpec) : WidgetView(activity, s
         mTvLightCount = findViewById(R.id.tv_navi_light_count)
         mTvExit = findViewById(R.id.tv_navi_exit)
         mTvDirection = findViewById(R.id.tv_navi_direction)
+        // 首次装配即渲染一帧车速区（0 km/h）：设计器里组件不会是空白方块，
+        // 运行态随后由 start() 的监听数据覆盖
+        setCruise(true)
+        mPanel.visibility = View.VISIBLE
+        renderSpeedRow(force = true)
     }
 
     /** 属性面板：行显隐+字号合并为一行（SHOW_SIZE，导航/巡航共用一套），外加两个行序 */

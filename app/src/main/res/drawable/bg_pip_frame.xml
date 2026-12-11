@@ -1,8 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- VD 窗口卡外框：黑色底 + 1px 描边 + 18px 圆角（与普通卡片圆角一致） -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
     <solid android:color="@android:color/black" />
     <stroke
-        android:width="2px"
+        android:width="1px"
         android:color="@color/divider" />
-    <corners android:radius="12px" />
+    <corners android:radius="18px" />
 </shape>

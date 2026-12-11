@@ -1,48 +1,79 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 主页 = 单页 Widget 画布：widget_container 绝对定位放置 Widget；
-     design_toolbar 悬浮顶层仅设计模式显示（不占画布高度，保证设计/普通坐标一致）。 -->
+<!-- 主页 = 顶部自绘系统栏（固定 40px）+ 单页 Widget 画布（剩下全部高度，1280×680）。
+     design_toolbar 悬浮在顶栏左侧（设计模式时顶栏内容隐藏，工具栏独占这条 40px 带）：
+     操作分三组——增删 / 属性 / 保存（主操作），避免 4 个同权重按钮挤成一排。 -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@color/background">
 
-    <FrameLayout
-        android:id="@+id/widget_container"
+    <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="match_parent" />
+        android:layout_height="match_parent"
+        android:orientation="vertical">
 
-    <!-- 悬浮设计工具栏：仅设计模式显示；4 个 60×30px 按钮居左上，
-         容器透明不额外占位（不遮挡画布其余区域），字号 12px。 -->
+        <!-- 自绘系统状态栏：不使用系统状态栏，高度固定 40px -->
+        <com.android.launcher37.home.SystemStatusBar
+            android:id="@+id/system_bar"
+            android:layout_width="match_parent"
+            android:layout_height="40px" />
+
+        <FrameLayout
+            android:layout_width="match_parent"
+            android:layout_height="0px"
+            android:layout_weight="1">
+
+            <FrameLayout
+                android:id="@+id/widget_container"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent" />
+        </FrameLayout>
+    </LinearLayout>
+
+    <!-- 设计工具栏：设计模式时叠在顶栏区域（时钟/状态条目由 Activity 隐藏） -->
     <LinearLayout
         android:id="@+id/design_toolbar"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_gravity="top|start"
-        android:elevation="8px"
+        android:layout_marginStart="10px"
+        android:layout_marginTop="1px"
+        android:background="@drawable/bg_design_toolbar"
+        android:elevation="4px"
         android:gravity="center_vertical"
         android:orientation="horizontal"
-        android:paddingStart="4px"
-        android:paddingTop="4px"
+        android:padding="3px"
         android:visibility="gone">
 
-        <Button
+        <TextView
             android:id="@+id/btn_design_add"
             style="@style/DesignToolbarButton"
-            android:text="🧩添加" />
+            android:drawableStart="@drawable/ic_plus"
+            android:text="添加" />
 
-        <Button
+        <TextView
             android:id="@+id/btn_design_del"
             style="@style/DesignToolbarButton"
-            android:text="🗑删除" />
+            android:drawableStart="@drawable/ic_trash"
+            android:text="删除" />
 
-        <Button
+        <View
+            android:layout_width="1px"
+            android:layout_height="14px"
+            android:layout_marginStart="4px"
+            android:layout_marginEnd="4px"
+            android:background="@color/divider" />
+
+        <TextView
             android:id="@+id/btn_design_props"
             style="@style/DesignToolbarButton"
-            android:text="⚙属性" />
+            android:drawableStart="@drawable/ic_sliders"
+            android:text="属性" />
 
-        <Button
+        <TextView
             android:id="@+id/btn_design_save"
-            style="@style/DesignToolbarButton"
-            android:text="💾保存" />
+            style="@style/DesignToolbarPrimary"
+            android:drawableStart="@drawable/ic_save"
+            android:text="保存" />
     </LinearLayout>
 </FrameLayout>

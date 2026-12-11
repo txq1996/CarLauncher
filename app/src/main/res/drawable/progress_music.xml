@@ -1,14 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- 播放进度条：3px 高的圆角轨道 + accent 进度（圆角避免引脚处的直角突兀） -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:id="@android:id/background">
         <shape android:shape="rectangle">
             <solid android:color="@color/surface_variant" />
+            <corners android:radius="3px" />
         </shape>
     </item>
     <item android:id="@android:id/progress">
         <clip>
             <shape android:shape="rectangle">
-                <solid android:color="@color/foreground" />
+                <solid android:color="@color/accent" />
+                <corners android:radius="3px" />
             </shape>
         </clip>
     </item>

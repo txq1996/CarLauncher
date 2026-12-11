@@ -1,14 +1,28 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 统一按钮背景（ThemeButton/actionButton/dialogButton 共用）：surface_variant 常态、surface_highlight 按压 -->
-<selector xmlns:android="http://schemas.android.com/apk/res/android">
-    <item android:state_pressed="true">
-        <shape android:shape="rectangle">
-            <solid android:color="@color/surface_highlight" />
-        </shape>
-    </item>
+<!-- 统一按钮背景（ThemeButton / actionButton / dialogButton 共用）：
+     12px 圆角、surface_variant 常态、surface_highlight 按压、带 ripple 反馈 -->
+<ripple xmlns:android="http://schemas.android.com/apk/res/android"
+    android:color="?android:attr/colorControlHighlight">
     <item>
-        <shape android:shape="rectangle">
-            <solid android:color="@color/surface_variant" />
-        </shape>
+        <selector>
+            <item android:state_pressed="true">
+                <shape android:shape="rectangle">
+                    <solid android:color="@color/surface_highlight" />
+                    <corners android:radius="12px" />
+                </shape>
+            </item>
+            <item android:state_enabled="false">
+                <shape android:shape="rectangle">
+                    <solid android:color="@color/surface_variant" />
+                    <corners android:radius="12px" />
+                </shape>
+            </item>
+            <item>
+                <shape android:shape="rectangle">
+                    <solid android:color="@color/surface_variant" />
+                    <corners android:radius="12px" />
+                </shape>
+            </item>
+        </selector>
     </item>
-</selector>
+</ripple>

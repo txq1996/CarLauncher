@@ -1,9 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- 面板底色：HoloPopup 弹窗与全部应用抽屉卡片共用
-     （日/夜自适应底色 + 2px 细描边 + 5px 圆角；合并自原 bg_drawer_dialog） -->
+     （surface 底 + 1px 细描边 + 20px 圆角，与主页卡片同一套视觉语言） -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
-    <solid android:color="@color/surface_highlight" />
-    <stroke android:width="2px" android:color="@color/divider" />
-    <corners android:radius="5px" />
-
+    <solid android:color="@color/surface" />
+    <stroke android:width="1px" android:color="@color/divider" />
+    <corners android:radius="20px" />
 </shape>

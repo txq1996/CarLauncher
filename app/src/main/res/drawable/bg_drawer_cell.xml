@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 抽屉格子（一级内容卡片）：surface 底，浮于 surface_highlight 抽屉面板之上 -->
+<!-- 抽屉格子：14px 圆角、surface_variant 底（浮于 surface 面板上），ripple 按压反馈 -->
 <ripple xmlns:android="http://schemas.android.com/apk/res/android"
     android:color="?android:attr/colorControlHighlight">
     <item>
         <shape android:shape="rectangle">
-            <solid android:color="@color/surface" />
-            <corners android:radius="5px" />
+            <solid android:color="@color/surface_variant" />
+            <corners android:radius="14px" />
         </shape>
     </item>
 </ripple>

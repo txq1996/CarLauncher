@@ -1,29 +1,42 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 滑条行（与全部应用行同风格：64px 圆角卡片、20px 字体） -->
+<!-- 滑条行（与全部应用行同风格：68px 圆角卡片、19px 字体） -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
-    android:layout_height="64px"
-    android:layout_marginTop="6px"
+    android:layout_height="68px"
+    android:layout_marginTop="8px"
     android:background="@drawable/bg_app_order_row"
     android:gravity="center_vertical"
     android:orientation="horizontal"
-    android:paddingStart="16px"
-    android:paddingEnd="16px">
+    android:paddingStart="18px"
+    android:paddingEnd="14px">
 
     <TextView
         android:id="@+id/seek_name"
-        android:layout_width="0px"
+        android:layout_width="180px"
         android:layout_height="wrap_content"
-        android:layout_weight="1"
         android:includeFontPadding="false"
         android:maxLines="1"
         android:text=""
         android:textColor="@color/foreground"
-        android:textSize="20px" />
+        android:textSize="19px" />
+
+    <SeekBar
+        android:id="@+id/seek_bar"
+        android:layout_width="0px"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="12px"
+        android:layout_weight="1"
+        android:maxHeight="4px"
+        android:minHeight="4px"
+        android:paddingStart="8px"
+        android:paddingEnd="8px"
+        android:progressBackgroundTint="@color/surface_variant"
+        android:progressTint="@color/accent"
+        android:thumbTint="@color/accent" />
 
     <TextView
         android:id="@+id/seek_value"
-        android:layout_width="52px"
+        android:layout_width="78px"
         android:layout_height="wrap_content"
         android:gravity="end"
         android:includeFontPadding="false"
@@ -31,15 +44,4 @@
         android:text=""
         android:textColor="@color/foreground_secondary"
         android:textSize="15px" />
-
-    <SeekBar
-        android:id="@+id/seek_bar"
-        android:layout_width="500px"
-        android:layout_height="wrap_content"
-        android:layout_marginStart="8px"
-        android:paddingStart="8px"
-        android:paddingEnd="8px"
-        android:progressTint="@color/foreground"
-        android:progressBackgroundTint="@color/surface_variant"
-        android:thumbTint="@color/foreground" />
 </LinearLayout>

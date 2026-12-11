@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- px 固定尺寸勾选框（选中）：foreground 实心方块 + background 色对勾 -->
+<!-- px 固定尺寸勾选框（选中）：accent 实心方块 + 白色对勾 -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
     <item>
         <shape android:shape="rectangle">
             <size android:width="28px" android:height="28px" />
-            <corners android:radius="6px" />
-            <solid android:color="@color/foreground" />
+            <corners android:radius="8px" />
+            <solid android:color="@color/accent" />
         </shape>
     </item>
     <item android:drawable="@drawable/ic_check_px" />

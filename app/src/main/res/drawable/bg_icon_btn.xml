@@ -1,9 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- 图标按钮（顶栏设置入口 / 抽屉关闭 / 播放控制）：圆形 ripple，无常态底色 -->
 <ripple xmlns:android="http://schemas.android.com/apk/res/android"
     android:color="?android:attr/colorControlHighlight">
     <item>
         <shape android:shape="oval">
-            <solid android:color="@android:color/transparent" />
+            <solid android:color="@color/surface_variant" />
         </shape>
     </item>
 </ripple>

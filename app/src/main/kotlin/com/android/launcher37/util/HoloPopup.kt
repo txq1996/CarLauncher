@@ -38,6 +38,8 @@ object HoloPopup {
         val popup = PopupWindow(content, width, ViewGroup.LayoutParams.WRAP_CONTENT, true)
         popup.setBackgroundDrawable(content.context.getDrawable(R.drawable.bg_popup_panel))
         popup.isOutsideTouchable = true
+        // 浮层需要与背后内容分层：抬升阴影（API 21+ 原生支持）
+        try { popup.elevation = 12f } catch (_: Exception) {}
         popup.showAtLocation(a.window.decorView, Gravity.CENTER, 0, 0)
         return popup
     }
@@ -55,8 +57,9 @@ object HoloPopup {
             text = title
             // 标题为主文字：显式 foreground（textAppearanceLarge 走 framework 默认色，与 token 色值有偏差）
             setTextColor(themed.getColor(R.color.foreground))
-            setPadding(24, 18, 24, 6)
+            setPadding(24, 18, 24, 8)
             setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, titleSize.toFloat())
+            setTypeface(typeface, android.graphics.Typeface.BOLD)
         }
         panel.addView(
             tv,

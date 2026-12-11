@@ -154,15 +154,15 @@ class AppListWidget(activity: Activity, spec: WidgetSpec) : WidgetView(activity,
                     ?.let { appEntry(index, AppQuery.appId(it)) }
             }
             "drawer" -> Entry(index,
-                Store.normalizedGlyphIcon(activity, R.drawable.ic_drawer), "全部应用", bindable = true
+                Store.normalizedGlyphIcon(activity, R.drawable.ic_drawer, R.color.tile_neutral), "全部应用", bindable = true
             ) { AppDrawer.show(activity) }
             "clean" -> Entry(index,
-                Store.normalizedEmoji(activity, MapFeature.CLEAN_EMOJI), "清理", bindable = true
+                MapFeature.icon(activity, MapFeature.CLEAN), "清理", bindable = true
             ) { MemoryCleaner.cleanFromUi(activity) }
             "map" -> {
-                val emoji = when (arg) {
-                    "home" -> MapFeature.HOME_EMOJI
-                    "company" -> MapFeature.COMPANY_EMOJI
+                val feature = when (arg) {
+                    "home" -> MapFeature.HOME
+                    "company" -> MapFeature.COMPANY
                     else -> return null
                 }
                 val label = when (arg) {
@@ -170,7 +170,7 @@ class AppListWidget(activity: Activity, spec: WidgetSpec) : WidgetView(activity,
                     "company" -> "公司"
                     else -> "导航"
                 }
-                Entry(index, Store.normalizedEmoji(activity, emoji), label, bindable = true) {
+                Entry(index, MapFeature.icon(activity, feature), label, bindable = true) {
                     com.android.launcher37.navi.MapActions.run(activity, arg)
                 }
             }
@@ -231,6 +231,10 @@ class AppListWidget(activity: Activity, spec: WidgetSpec) : WidgetView(activity,
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
             setPadding(pad, pad, pad, pad)
+            // 圆角 ripple：点击/长按都有明确的触摸反馈
+            background = activity.getDrawable(R.drawable.bg_applist_item)
+            isClickable = true
+            isFocusable = true
         }
         val icon = ImageView(activity).apply {
             layoutParams = LinearLayout.LayoutParams(iconSize, iconSize)
@@ -242,9 +246,10 @@ class AppListWidget(activity: Activity, spec: WidgetSpec) : WidgetView(activity,
             val label = TextView(activity).apply {
                 layoutParams = LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT
-                ).apply { topMargin = 4 }
+                ).apply { topMargin = 5 }
                 setTextSize(TypedValue.COMPLEX_UNIT_PX, labelSize.toFloat())
                 setTextColor(fgColor)
+                includeFontPadding = false
                 maxLines = 1
                 ellipsize = android.text.TextUtils.TruncateAt.END
                 text = e.label
@@ -266,10 +271,10 @@ class AppListWidget(activity: Activity, spec: WidgetSpec) : WidgetView(activity,
         val token = ++mPickerToken
         SharedExecutor.io().execute {
             val items = ArrayList<AppListPopup.Item>()
-            items.add(AppListPopup.Item(Store.normalizedGlyphIcon(activity, R.drawable.ic_drawer), "全部应用", "drawer"))
-            items.add(AppListPopup.Item(Store.normalizedEmoji(activity, MapFeature.HOME_EMOJI), "回家", "map:home"))
-            items.add(AppListPopup.Item(Store.normalizedEmoji(activity, MapFeature.COMPANY_EMOJI), "公司", "map:company"))
-            items.add(AppListPopup.Item(Store.normalizedEmoji(activity, MapFeature.CLEAN_EMOJI), "清理", "clean"))
+            items.add(AppListPopup.Item(Store.normalizedGlyphIcon(activity, R.drawable.ic_drawer, R.color.tile_neutral), "全部应用", "drawer"))
+            items.add(AppListPopup.Item(MapFeature.icon(activity, MapFeature.HOME), "回家", "map:home"))
+            items.add(AppListPopup.Item(MapFeature.icon(activity, MapFeature.COMPANY), "公司", "map:company"))
+            items.add(AppListPopup.Item(MapFeature.icon(activity, MapFeature.CLEAN), "清理", "clean"))
             for (name in LayoutRepository.listNames(activity)) {
                 items.add(AppListPopup.Item(Store.normalizedGlyphIcon(activity, R.drawable.ic_layout), name, "layout:$name"))
             }

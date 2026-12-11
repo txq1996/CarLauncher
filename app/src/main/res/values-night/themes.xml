@@ -9,18 +9,19 @@
     <style name="Theme.Launcher37" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/background</item>
         <item name="android:windowShowWallpaper">false</item>
-        <item name="android:windowDrawsSystemBarBackgrounds">true</item>
-        <item name="android:statusBarColor">@color/background</item>
-        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowFullscreen">true</item>
+        <item name="android:windowDrawsSystemBarBackgrounds">false</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
 
         <item name="android:colorPrimary">@color/foreground_secondary</item>
         <item name="android:colorPrimaryDark">@color/foreground_secondary</item>
         <item name="android:colorSecondary">@color/foreground_tertiary</item>
-        <item name="android:colorAccent">@color/foreground_secondary</item>
+        <item name="android:colorAccent">@color/accent</item>
         <item name="android:colorError">@color/trafficRed</item>
         <item name="android:colorBackground">@color/background</item>
         <item name="android:colorControlNormal">@color/foreground</item>
-        <item name="android:colorControlActivated">@color/foreground_secondary</item>
+        <item name="android:colorControlActivated">@color/accent</item>
         <item name="android:colorControlHighlight">@color/surface_highlight</item>
     </style>
 </resources>

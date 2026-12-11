@@ -1,25 +1,34 @@
 <resources>
+	<!-- ═══ 基础色板（夜间）——与日间同一层级关系，仅明度翻转 ═══ -->
+
 	<!-- 页面背景：整个 Launcher 的最底层背景 -->
-	<color name="background">#101318</color>
+	<color name="background">#0A0E14</color>
 
 	<!-- 一级容器：卡片、按钮、普通组件 -->
-	<color name="surface">#1D2229</color>
+	<color name="surface">#151B24</color>
 
-	<!-- 二级容器：输入框、进度条底、特殊组件、次级区域 -->
-	<color name="surface_variant">#2A3038</color>
+	<!-- 二级容器：输入框、进度条底、格子底、次级区域 -->
+	<color name="surface_variant">#1F2731</color>
+
+	<!-- 轻量标签底（角标/胶囊） -->
+	<color name="surface_soft">#1A2230</color>
 
 	<!-- 交互状态：Pressed、Selected、Focused、对话框等强调区域 -->
-	<color name="surface_highlight">#3A424C</color>
+	<color name="surface_highlight">#2B3540</color>
 
 	<!-- 一级内容：标题、正文、主要文字、主要 Icon -->
-	<color name="foreground">#F1F3F5</color>
+	<color name="foreground">#EEF2F8</color>
 
 	<!-- 二级内容：副标题、单位、辅助信息、次要文字 -->
-	<color name="foreground_secondary">#B5BDC7</color>
+	<color name="foreground_secondary">#A7B4C5</color>
 
 	<!-- 三级内容：弱辅助信息、次要提示、低优先级文字 -->
-	<color name="foreground_tertiary">#858E99</color>
+	<color name="foreground_tertiary">#74828F</color>
 
 	<!-- 结构边界：分割线、边框、描边 -->
-	<color name="divider">#464E58</color>
+	<color name="divider">#243040</color>
+
+	<!-- 强调色：夜间提亮，保证深底上的识别度 -->
+	<color name="accent">#6BA5FF</color>
+	<color name="accent_soft">#1B2B44</color>
 </resources>

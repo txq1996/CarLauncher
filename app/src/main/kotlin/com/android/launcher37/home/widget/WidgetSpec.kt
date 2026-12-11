@@ -31,7 +31,6 @@ object WidgetTypes {
     const val SPEED = "speed"
     const val VD = "vd"
     const val APPLIST = "applist"
-    const val STATUS_BAR = "status_bar"
 
     /** 设计器"添加"列表（显示名 + 类型） */
     val CATALOG: List<Pair<String, String>> = listOf(
@@ -39,8 +38,7 @@ object WidgetTypes {
         "音乐" to LYRICS,
         "车速/导航" to SPEED,
         "VD 应用窗口" to VD,
-        "应用列表" to APPLIST,
-        "状态栏" to STATUS_BAR
+        "应用列表" to APPLIST
     )
 }
 
@@ -62,7 +60,7 @@ data class HomeLayout(
 ) {
     companion object {
         const val CURRENT_VERSION = 1
-        const val DEFAULT_GAP = 5
+        const val DEFAULT_GAP = 12
     }
 }
 

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- VD 窗口卡：真嵌入 VirtualDisplay（:pip 独立进程多槽位），可配置任意 App，可多实例。
-     底部标签显示当前绑定的应用名。 -->
+     标签为设计模式下的半透明胶囊（运行模式只留纯净画面）。 -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
@@ -14,16 +14,19 @@
     <!-- 标签叠在半透明黑遮罩上（遮罩随视频内容，固定语义）：文字固定白，日夜均保持对比 -->
     <TextView
         android:id="@+id/tv_vd_label"
-        android:layout_width="match_parent"
+        android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_gravity="bottom"
-        android:background="#66000000"
+        android:layout_gravity="bottom|start"
+        android:layout_margin="8px"
+        android:background="@drawable/bg_vd_label"
         android:ellipsize="end"
-        android:gravity="center"
         android:includeFontPadding="false"
         android:maxLines="1"
-        android:padding="6px"
+        android:paddingStart="10px"
+        android:paddingTop="5px"
+        android:paddingEnd="10px"
+        android:paddingBottom="5px"
         android:text="VD：未选择应用"
         android:textColor="@android:color/white"
-        android:textSize="15px" />
+        android:textSize="14px" />
 </FrameLayout>

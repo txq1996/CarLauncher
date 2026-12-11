@@ -76,16 +76,41 @@ object AppDrawer {
     private fun showInternal(activity: Activity) {
         dismissIfShowing()
         val themed: Context = HoloPopup.themedContext(activity)
-        val content: View = LayoutInflater.from(themed).inflate(R.layout.dialog_app_drawer, null)
-        val popup = PopupWindow(content, DrawerActions.drawerWidthPx(activity), DrawerActions.drawerHeightPx(activity), true).apply {
-            setBackgroundDrawable(themed.getDrawable(R.drawable.bg_popup_panel))
-            isOutsideTouchable = true
-            showAtLocation(activity.window.decorView, Gravity.CENTER, 0, 0)
+        val panel: View = LayoutInflater.from(themed).inflate(R.layout.dialog_app_drawer, null)
+        // 全屏 PopupWindow = 遮罩 + 居中面板：弹窗自带的窗口才能压暗背后内容
+        // （给 Activity 窗口加 FLAG_DIM_BEHIND 只会压暗 Activity 之下，看不到效果）
+        val root = android.widget.FrameLayout(themed)
+        val scrim = View(themed).apply {
+            setBackgroundColor(android.graphics.Color.BLACK)
+            alpha = 0.45f
+            isClickable = true
         }
+        root.addView(scrim, android.widget.FrameLayout.LayoutParams(
+            android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+            android.view.ViewGroup.LayoutParams.MATCH_PARENT
+        ))
+        root.addView(panel, android.widget.FrameLayout.LayoutParams(
+            DrawerActions.drawerWidthPx(activity),
+            DrawerActions.drawerHeightPx(activity),
+            Gravity.CENTER
+        ))
+        val popup = PopupWindow(
+            root,
+            android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+            android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+            true
+        ).apply {
+            setBackgroundDrawable(android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT))
+            isOutsideTouchable = false
+            isFocusable = true
+            try { elevation = 12f } catch (_: Exception) {}
+        }
+        scrim.setOnClickListener { popup.dismiss() }
         sPopup = popup
+        popup.showAtLocation(activity.window.decorView, Gravity.CENTER, 0, 0)
         // 内容装配（标题/字号/状态 ticker/格子点击分发）与悬浮窗共用同一实现
         DrawerActions.bindContent(
-            activity, content,
+            activity, panel,
             alive = { popup.isShowing && !activity.isDestroyed && !activity.isFinishing },
             onDismiss = { popup.dismiss() },
             onClean = { MemoryCleaner.cleanFromUi(activity) },
@@ -99,7 +124,7 @@ object AppDrawer {
         // 适配器/格子用应用上下文（不持 Activity），包一层主题模式夜位，
         // 使 bg_drawer_cell 取色与图标底板渐变跟弹窗面板（Activity 侧）一致
         DrawerActions.loadAdapterAsync(
-            ThemeMode.wrap(activity.applicationContext), content.findViewById(R.id.drawer_grid)
+            ThemeMode.wrap(activity.applicationContext), panel.findViewById(R.id.drawer_grid)
         ) { !activity.isDestroyed && !activity.isFinishing }
     }
 

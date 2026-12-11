@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 设计器选中框 -->
-<shape xmlns:android="http://schemas.android.com/apk/res/android">
+<!-- 设计器选中框：2px 强调色描边 + 12px 圆角（与被选卡片同圆角语言） -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
     <solid android:color="@android:color/transparent" />
-    <stroke android:width="2px" android:color="@color/foreground" />
+    <stroke android:width="2px" android:color="@color/accent" />
+    <corners android:radius="14px" />
 </shape>

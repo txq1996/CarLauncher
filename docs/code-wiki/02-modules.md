@@ -9,7 +9,7 @@
 | 文件 | 职责 |
 |------|------|
 | `LauncherApp.kt` | `Application` 单例。`onCreate` 启动导航监听并 attach 进程级共享 client |
-| `LauncherActivity.kt` | 主 Activity（`launchMode=singleTask`，`HOME` + `LAUNCHER` intent-filter）。装配 `PageHost`、`UpdateDelegate`、VD，处理状态栏切换/设计器退出 |
+| `LauncherActivity.kt` | 主 Activity（`launchMode=singleTask`，`HOME` + `LAUNCHER` intent-filter）。装配 `PageHost`、`UpdateDelegate`、VD；隐藏系统栏、维护自绘顶栏主题、设计器进出 |
 | `SettingsActivity.kt` | 设置页（应用排序/隐藏、字号、检查更新等） |
 
 ## 2. `navi` — 导航 / 地图 / 车速
@@ -24,7 +24,7 @@
 | `MapPipHost.kt` | 把 launcher 端 `SurfaceView` 桥接到 `:pip` 进程的 `PipService`，支持多槽位 VD、触摸转发、任务搬移/全屏 |
 | `MapActions.kt` | 地图相关动作聚合（启动地图/导航等） |
 | `MapApps.kt` | 地图 App 元数据/候选列表 |
-| `MapFeature.kt` | 抽屉/弹窗快捷功能项的 emoji 常量表 |
+| `MapFeature.kt` | 抽屉/弹窗快捷功能项的图标表（自绘矢量 + 底色，替代原 emoji） |
 
 ## 3. `pip` — 独立进程 VirtualDisplay
 
@@ -36,6 +36,7 @@
 
 | 文件 | 职责 |
 |------|------|
+| `SystemStatusBar.kt` | 自绘 40px 系统顶栏：时钟/日期、WiFi（强度图标）/蓝牙/信号（格数+网络制式）/热点、GPS/车速、CPU/温度/内存、设置入口 |
 | `widget/PageHost.kt` | 管理单页 widget 组；加载布局、rebuild、设计模式入口、layout 持久化 |
 | `widget/WidgetHost.kt` | 单页 widget 容器：装配/生命周期转发/碰撞检测/设计模式切换/spec 修改/VD 查询 |
 | `widget/WidgetView.kt` | Widget 基类（`View` 子类），持有 `WidgetSpec`，生命周期/`designMode`/触摸手势 |

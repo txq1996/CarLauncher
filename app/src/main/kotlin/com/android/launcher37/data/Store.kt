@@ -1,4 +1,5 @@
 package com.android.launcher37.data
+import com.android.launcher37.R
 import com.android.launcher37.util.IconNormalizer
 import com.android.launcher37.util.MainThread
 import com.android.launcher37.util.Prefs
@@ -144,11 +145,13 @@ object Store {
 
     @JvmStatic fun normalizedIcon(c: Context, id: String) =
         IconNormalizer.normalizedIcon(c, id)
-    @JvmStatic fun normalizedGlyphIcon(c: Context, r: Int) = IconNormalizer.normalizedGlyphIcon(c, r)
+
+    /** 自绘矢量图标 → 圆角色块（[tileColorRes] 缺省为中性色） */
+    @JvmStatic fun normalizedGlyphIcon(c: Context, r: Int, tileColorRes: Int = R.color.tile_neutral) =
+        IconNormalizer.normalizedGlyphIcon(c, r, tileColorRes)
+
     @JvmStatic fun normalizedSplitIcon(c: Context, l: String, r: String) =
         IconNormalizer.normalizedSplitIcon(c, l, r)
-    @JvmStatic fun normalizedEmoji(c: Context, e: String) =
-        IconNormalizer.normalizedEmoji(c, e)
 
     // ── 启动动作 ──────────────────────
 

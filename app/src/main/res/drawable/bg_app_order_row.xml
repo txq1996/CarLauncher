@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 设置页列表行卡片（一级容器）：圆角 surface 底，行内轨道/输入框为 surface_variant 次级 -->
+<!-- 设置页列表行卡片（一级容器）：14px 圆角 surface 底 + 1px 描边，浮于 background 之上 -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android"
     android:shape="rectangle">
     <solid android:color="@color/surface" />
-    <corners android:radius="10px" />
+    <stroke android:width="1px" android:color="@color/divider" />
+    <corners android:radius="14px" />
 </shape>

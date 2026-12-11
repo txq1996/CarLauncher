@@ -24,12 +24,13 @@ object ThemeButtonUtil {
         button.apply {
             setBackgroundResource(R.drawable.bg_btn)
             setTextColor(context.getColor(R.color.foreground))
-            setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, 18f)
+            setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, 17f)
+            isAllCaps = false
             stateListAnimator = null
-            minHeight = 56
+            minHeight = 52
             minimumHeight = 0
             minimumWidth = 0
-            setPadding(20, 0, 20, 0)
+            setPadding(18, 0, 18, 0)
         }
     }
 }

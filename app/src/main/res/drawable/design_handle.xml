@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 设计器缩放手柄 -->
-<shape xmlns:android="http://schemas.android.com/apk/res/android">
-    <solid android:color="@color/foreground" />
+<!-- 设计器缩放手柄：强调色圆形 + 2px 背景色描边（浮在卡片边缘仍清晰可见） -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="oval">
+    <solid android:color="@color/accent" />
     <stroke android:width="2px" android:color="@color/background" />
 </shape>

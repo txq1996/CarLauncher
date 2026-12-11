@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 自绘系统顶栏底：卡片色 + 底部 1px 分割线（用图层实现，避免额外 View 占位） -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape android:shape="rectangle">
+            <solid android:color="@color/surface" />
+        </shape>
+    </item>
+    <item android:gravity="bottom">
+        <shape android:shape="rectangle">
+            <size android:height="1px" />
+            <solid android:color="@color/divider" />
+        </shape>
+    </item>
+</layer-list>

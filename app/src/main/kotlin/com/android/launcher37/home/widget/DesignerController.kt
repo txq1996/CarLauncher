@@ -446,10 +446,10 @@ class DesignerController(
                     .inflate(R.layout.item_order_row, container, false)
                 v.findViewById<TextView>(R.id.tv_order_label).text =
                     def.choices.firstOrNull { it.second == ordered[i] }?.first ?: ordered[i]
-                v.findViewById<TextView>(R.id.btn_move_up).setOnClickListener {
+                v.findViewById<View>(R.id.btn_move_up).setOnClickListener {
                     if (i > 0) { ordered.removeAt(i).let { ordered.add(i - 1, it) }; save(); rebuildList() }
                 }
-                v.findViewById<TextView>(R.id.btn_move_down).setOnClickListener {
+                v.findViewById<View>(R.id.btn_move_down).setOnClickListener {
                     if (i < ordered.size - 1) { ordered.removeAt(i).let { ordered.add(i + 1, it) }; save(); rebuildList() }
                 }
                 container.addView(v)
@@ -458,7 +458,7 @@ class DesignerController(
         rebuildList()
 
         val root = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
-        root.addView(dialogTitle("${def.label}（↑↓ 调整行序）"))
+        root.addView(dialogTitle("${def.label}（用上下箭头调整顺序）"))
         root.addView(container)
         val dialog = AlertDialog.Builder(activity)
             .setView(root)
@@ -509,7 +509,7 @@ class DesignerController(
         root.addView(dialogTitle(title))
         val box = LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(18, 3, 18, 12)
+            setPadding(18, 4, 18, 14)
         }
         var dialog: AlertDialog? = null
         var picked = false
@@ -517,13 +517,16 @@ class DesignerController(
             box.addView(TextView(activity).apply {
                 text = label
                 setTextColor(activity.resources.getColor(R.color.foreground, activity.theme))
-                setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, 15f)
+                setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, 17f)
                 includeFontPadding = false
                 maxLines = 1
                 gravity = Gravity.CENTER_VERTICAL
+                // 可点列表行：圆角 ripple（与设置/抽屉同款反馈）
+                background = activity.getDrawable(R.drawable.bg_dialog_item)
+                setPadding(14, 0, 14, 0)
                 layoutParams = LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.MATCH_PARENT, 48
-                ).apply { topMargin = 3 }
+                    LinearLayout.LayoutParams.MATCH_PARENT, 52
+                ).apply { topMargin = 2 }
                 setOnClickListener {
                     picked = true
                     dialog?.dismiss()

@@ -124,6 +124,6 @@ class TimeWidget(activity: Activity, spec: WidgetSpec) : WidgetView(activity, sp
         const val CFG_SIZE = "time_size"
         const val CFG_FORMAT = "time_format"
         const val CFG_CUSTOM = "time_custom"
-        const val DEFAULT_SIZE = 28
+        const val DEFAULT_SIZE = 40
     }
 }

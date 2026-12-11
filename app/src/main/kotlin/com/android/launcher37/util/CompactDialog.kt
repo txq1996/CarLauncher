@@ -23,24 +23,26 @@ import com.android.launcher37.R
  */
 object CompactDialog {
 
-    /** 标题行：14px、主文字色、内边距 18/9/18/3 */
+    /** 标题行：20px 粗体、主文字色、内边距 22/18/22/6 */
     @JvmStatic
     fun title(ctx: Context, text: String): TextView = TextView(ctx).apply {
         this.text = text
         setTextColor(ctx.resources.getColor(R.color.foreground, ctx.theme))
-        setTextSize(TypedValue.COMPLEX_UNIT_PX, 14f)
+        setTextSize(TypedValue.COMPLEX_UNIT_PX, 20f)
+        setTypeface(typeface, android.graphics.Typeface.BOLD)
         includeFontPadding = false
-        setPadding(18, 9, 18, 3)
+        setPadding(22, 18, 22, 6)
     }
 
-    /** 正文：15px、主文字色、内边距 18/12/18/0 */
+    /** 正文：17px、主文字色、内边距 22/10/22/0 */
     @JvmStatic
     fun message(ctx: Context, text: String): TextView = TextView(ctx).apply {
         this.text = text
         setTextColor(ctx.resources.getColor(R.color.foreground, ctx.theme))
-        setTextSize(TypedValue.COMPLEX_UNIT_PX, 15f)
+        setTextSize(TypedValue.COMPLEX_UNIT_PX, 17f)
+        setLineSpacing(3f, 1f)
         includeFontPadding = false
-        setPadding(18, 12, 18, 0)
+        setPadding(22, 10, 22, 0)
     }
 
     /** 通用按钮（[ThemeButtonUtil] 样式），点击即回调（是否 dismiss 由调用方决定） */
@@ -51,13 +53,22 @@ object CompactDialog {
         setOnClickListener { onClick() }
     }
 
-    /** 底部按钮行：gravity=END、内边距 18/12/12/6 */
+    /** 底部按钮行：gravity=END、内边距 22/16/18/14，按钮间留 8px */
     @JvmStatic
     fun buttonRow(ctx: Context, vararg buttons: View): LinearLayout = LinearLayout(ctx).apply {
         orientation = LinearLayout.HORIZONTAL
         gravity = Gravity.END
-        setPadding(18, 12, 12, 6)
-        for (b in buttons) addView(b)
+        setPadding(22, 16, 18, 14)
+        for ((index, b) in buttons.withIndex()) {
+            if (index > 0) {
+                (b.layoutParams as? LinearLayout.LayoutParams)?.let { it.marginStart = 8 }
+                    ?: run { b.layoutParams = LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.WRAP_CONTENT,
+                        LinearLayout.LayoutParams.WRAP_CONTENT
+                    ).apply { marginStart = 8 } }
+            }
+            addView(b)
+        }
     }
 
     /**
@@ -71,7 +82,7 @@ object CompactDialog {
     fun showAndSize(dialog: AlertDialog?, widthFraction: Float) {
         if (dialog == null) return
         val dm = dialog.context.resources.displayMetrics
-        dialog.window?.setBackgroundDrawableResource(R.color.surface_highlight)
+        dialog.window?.setBackgroundDrawableResource(R.drawable.bg_dialog_panel)
         dialog.show()
         dialog.window?.setLayout(
             (dm.widthPixels * widthFraction).toInt(),

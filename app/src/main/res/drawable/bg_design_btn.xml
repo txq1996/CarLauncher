@@ -1,14 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 设计器工具栏按钮：不透明直角（无圆角），日夜高对比（底=foreground 日深/夜亮，字=background 反色） -->
+<!-- 设计器工具栏按钮：圆角胶囊，常态透明、按压 surface_variant -->
 <selector xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:state_pressed="true">
-        <shape>
-            <solid android:color="@color/foreground_tertiary" />
+        <shape android:shape="rectangle">
+            <solid android:color="@color/surface_variant" />
+            <corners android:radius="8px" />
         </shape>
     </item>
     <item>
-        <shape>
-            <solid android:color="@color/foreground" />
+        <shape android:shape="rectangle">
+            <solid android:color="@android:color/transparent" />
+            <corners android:radius="8px" />
         </shape>
     </item>
 </selector>

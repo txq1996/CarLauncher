@@ -61,18 +61,29 @@ abstract class WidgetView(
     private fun ensureDesignLabel() {
         if (designLabel != null) return
         val tv = android.widget.TextView(activity).apply {
-            // 标签配色走主题 token：日/夜自适应（浅底深字 / 深底浅字）
-            setTextColor(activity.resources.getColor(R.color.foreground, activity.theme))
-            setBackgroundColor(activity.resources.getColor(R.color.surface_highlight, activity.theme))
+            // 标签为强调色胶囊 + 白字：叠在任意卡片/画面上都能读清
+            setTextColor(android.graphics.Color.WHITE)
+            background = designLabelBg()
             setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, 12f)
-            setPadding(8, 2, 8, 2)
+            includeFontPadding = false
+            setPadding(8, 4, 8, 4)
             gravity = android.view.Gravity.CENTER
         }
+        // 放右上角：避开卡片左上角的角标/图标，也尽量不压住主体内容
         addView(tv, LayoutParams(
-            LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, android.view.Gravity.CENTER
-        ))
+            LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT,
+            android.view.Gravity.TOP or android.view.Gravity.END
+        ).apply {
+            topMargin = 6
+            marginEnd = 6
+        })
         designLabel = tv
         updateDesignLabel()
+    }
+
+    private fun designLabelBg(): GradientDrawable = GradientDrawable().apply {
+        cornerRadius = 8f
+        setColor(activity.resources.getColor(R.color.accent, activity.theme))
     }
 
     private fun removeDesignLabel() {
@@ -80,17 +91,21 @@ abstract class WidgetView(
         designLabel = null
     }
 
+    /**
+     * 标签文案：窄控件（如 96px 应用列表条）只显示类型名，避免折行撑破胶囊；
+     * 宽控件补上尺寸信息，便于设计时对齐。位置信息在拖动时由选中框体现，不再挤进标签。
+     */
     private fun updateDesignLabel() {
-        designLabel?.text = "${displayName}  X:${spec.x} Y:${spec.y}  ${spec.w}×${spec.h}"
+        val tv = designLabel ?: return
+        tv.maxLines = 1
+        tv.ellipsize = android.text.TextUtils.TruncateAt.END
+        tv.text = if (spec.w >= 200) "${displayName}  ${spec.w}×${spec.h}" else displayName
     }
 
     /** 日/夜主题切换后由 [WidgetHost.onThemeChange] 调用：重读设计标签底/字色
      *  （标签仅在进入设计器时创建一次，色值不会随 uiMode 自动更新） */
     internal fun refreshDesignLabelTheme() {
-        designLabel?.apply {
-            setTextColor(activity.resources.getColor(R.color.foreground, activity.theme))
-            setBackgroundColor(activity.resources.getColor(R.color.surface_highlight, activity.theme))
-        }
+        designLabel?.background = designLabelBg()
     }
 
     /** 设计模式切换钩子（子类按需隐藏 SurfaceView 等独立图层，见 VdWidget） */
@@ -136,11 +151,12 @@ abstract class WidgetView(
     /** 内容绑定实现（子类在构造完成后一次性绑定） */
     protected abstract fun onBind()
 
-    /** 卡片底：圆角 surface；withCard=false 时清除（VDWidget 无卡底） */
+    /** 卡片底：18px 圆角 surface + 1px 描边；withCard=false 时清除（VDWidget 无卡底） */
     protected fun setCardBackground(withCard: Boolean) {
         background = if (withCard) GradientDrawable().apply {
-            cornerRadius = 12f
+            cornerRadius = 18f
             setColor(resources.getColor(R.color.surface, context.theme))
+            setStroke(1, resources.getColor(R.color.divider, context.theme))
         } else null
     }
 

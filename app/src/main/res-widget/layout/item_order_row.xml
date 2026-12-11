@@ -1,39 +1,42 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 行序排序面板单行：↑↓按钮上下调整（紧凑无底色） -->
+<!-- 行序排序面板单行：上移/下移图标（自绘矢量，紧凑无底色） -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:gravity="center_vertical"
     android:orientation="horizontal"
-    android:paddingLeft="8px"
-    android:paddingTop="4px"
-    android:paddingRight="8px"
-    android:paddingBottom="4px">
+    android:paddingStart="6px"
+    android:paddingTop="3px"
+    android:paddingEnd="6px"
+    android:paddingBottom="3px">
 
-    <TextView
+    <ImageView
         android:id="@+id/btn_move_up"
-        android:layout_width="36px"
-        android:layout_height="wrap_content"
-        android:gravity="center"
-        android:text="▲"
-        android:textColor="@color/foreground_secondary"
-        android:textSize="16px" />
+        android:layout_width="34px"
+        android:layout_height="34px"
+        android:background="@drawable/bg_icon_btn"
+        android:contentDescription="上移"
+        android:padding="7px"
+        android:src="@drawable/ic_chevron_up"
+        android:tint="@color/foreground_secondary" />
 
-    <TextView
+    <ImageView
         android:id="@+id/btn_move_down"
-        android:layout_width="36px"
-        android:layout_height="wrap_content"
-        android:gravity="center"
-        android:text="▼"
-        android:textColor="@color/foreground_secondary"
-        android:textSize="16px" />
+        android:layout_width="34px"
+        android:layout_height="34px"
+        android:background="@drawable/bg_icon_btn"
+        android:contentDescription="下移"
+        android:padding="7px"
+        android:src="@drawable/ic_chevron_down"
+        android:tint="@color/foreground_secondary" />
 
     <TextView
         android:id="@+id/tv_order_label"
         android:layout_width="0px"
         android:layout_height="wrap_content"
+        android:layout_marginStart="6px"
         android:layout_weight="1"
         android:includeFontPadding="false"
         android:textColor="@color/foreground"
-        android:textSize="15px" />
+        android:textSize="16px" />
 </LinearLayout>

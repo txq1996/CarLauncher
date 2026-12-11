@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 移动信号强度 2/4：未点亮的格子降低透明度，保持同一图标尺寸 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path android:fillColor="@android:color/transparent" android:pathData="M5,19.4v-3.2" android:strokeColor="#FFFFFFFF" android:strokeAlpha="1" android:strokeLineCap="round" android:strokeWidth="2.6" />
+    <path android:fillColor="@android:color/transparent" android:pathData="M9.7,19.4v-6.2" android:strokeColor="#FFFFFFFF" android:strokeAlpha="1" android:strokeLineCap="round" android:strokeWidth="2.6" />
+    <path android:fillColor="@android:color/transparent" android:pathData="M14.4,19.4v-9.2" android:strokeColor="#FFFFFFFF" android:strokeAlpha="0.18" android:strokeLineCap="round" android:strokeWidth="2.6" />
+    <path android:fillColor="@android:color/transparent" android:pathData="M19.1,19.4v-12.2" android:strokeColor="#FFFFFFFF" android:strokeAlpha="0.18" android:strokeLineCap="round" android:strokeWidth="2.6" />
+</vector>

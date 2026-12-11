@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- 全部应用抽屉：标题栏（标题 + 系统状态 + 关闭）+ 自适应格子网格 -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
@@ -7,37 +8,37 @@
 
     <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="64px"
-        android:paddingTop="8px"
+        android:layout_height="76px"
         android:gravity="center_vertical"
         android:orientation="horizontal"
-        android:paddingLeft="32px"
-        android:paddingRight="24px">
+        android:paddingStart="28px"
+        android:paddingEnd="16px">
 
         <TextView
             android:id="@+id/tv_drawer_title"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            android:includeFontPadding="false"
             android:text="全部应用"
             android:textColor="@color/foreground"
-            android:textSize="27px"
+            android:textSize="26px"
             android:textStyle="bold" />
 
         <TextView
             android:id="@+id/tv_drawer_stats"
             android:layout_width="0px"
-            android:layout_height="40px"
-            android:layout_weight="1"
-            android:layout_marginStart="16px"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="18px"
             android:layout_marginEnd="12px"
+            android:layout_weight="1"
             android:ellipsize="end"
             android:fontFamily="monospace"
             android:gravity="end|center_vertical"
             android:includeFontPadding="false"
             android:maxLines="1"
             android:text="CPU: --%  --°C  MEM: --%"
-            android:textColor="@color/foreground_secondary"
-            android:textSize="17px"
+            android:textColor="@color/foreground_tertiary"
+            android:textSize="15px"
             android:typeface="monospace" />
 
         <ImageView
@@ -46,10 +47,17 @@
             android:layout_height="40px"
             android:background="@drawable/bg_icon_btn"
             android:contentDescription="关闭"
-            android:padding="10px"
+            android:padding="11px"
             android:src="@drawable/ic_close"
             android:tint="@color/foreground" />
     </LinearLayout>
+
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="1px"
+        android:layout_marginStart="28px"
+        android:layout_marginEnd="28px"
+        android:background="@color/divider" />
 
     <GridView
         android:id="@+id/drawer_grid"
@@ -62,10 +70,10 @@
         android:horizontalSpacing="12px"
         android:numColumns="auto_fit"
         android:overScrollMode="never"
-        android:paddingBottom="24px"
-        android:paddingLeft="24px"
-        android:paddingRight="24px"
-        android:paddingTop="12px"
+        android:paddingStart="20px"
+        android:paddingTop="16px"
+        android:paddingEnd="20px"
+        android:paddingBottom="20px"
         android:scrollbars="none"
         android:stretchMode="columnWidth"
         android:verticalSpacing="12px" />

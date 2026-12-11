@@ -11,7 +11,7 @@ import com.android.launcher37.drawer.AppDrawer
 import com.android.launcher37.data.Store
 import com.android.launcher37.util.Prefs
 import com.android.launcher37.util.SharedExecutor
-import com.android.launcher37.util.ThemeButtonUtil
+import com.android.launcher37.util.SystemBars
 import com.android.launcher37.util.ThemeMode
 import com.android.launcher37.navi.MapFeature
 import com.android.launcher37.data.AppQuery
@@ -98,12 +98,13 @@ class SettingsActivity : Activity() {
         const val KEY_DRAWER_HEIGHT_PCT = "drawer_height_pct"
 
         // ── 通用 ───────────────────────
+        /** 旧版"隐藏系统状态栏"开关键：状态栏改为桌面自绘后该键不再生效，仅保留常量避免旧 SP 误读 */
         const val KEY_HIDE_STATUS_BAR = "hide_status_bar"
 
         /** 主题模式（util/ThemeMode）：0=跟随系统 1=强制日 2=强制夜 */
         const val KEY_THEME_MODE = "theme_mode"
 
-        /** 状态栏纯黑（关闭透明跟随主题）：开启后状态栏始终纯黑 */
+        /** 旧版"状态栏纯黑"开关键：系统状态栏已不使用，保留常量以兼容旧配置 */
         const val KEY_OPAQUE_STATUS_BAR = "opaque_status_bar"
         const val KEY_HOME_DIRECT_APP_DRAWER = "home_direct_app_drawer"
         /** 桌面拉起 PIP 前的延迟毫秒（0=立即；恢复 d4584a0 删除的 PIP_START_DELAY_MS=250） */
@@ -118,6 +119,7 @@ class SettingsActivity : Activity() {
     }
 
     private lateinit var mTabs: Array<TextView>
+    private val mTabIcons = intArrayOf(R.drawable.ic_layout, R.drawable.ic_drawer, R.drawable.ic_gear)
     private lateinit var mPanels: Array<View>
     private lateinit var mTabActiveBg: GradientDrawable
     private var mUpdater: UpdateChecker? = null
@@ -129,10 +131,16 @@ class SettingsActivity : Activity() {
         ThemeMode.reassert(this)
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_settings)
+        // 与桌面一致：不使用系统状态栏（设置页顶部为自绘标题栏）
+        SystemBars.hide(this)
 
+        // 选中项用强调色浅底（日/夜自适应），与白色/深色卡片明显区分
         mTabActiveBg = GradientDrawable().apply {
-            cornerRadius = 18f
-            setColor(resources.getColor(R.color.surface, theme))
+            cornerRadius = px(14).toFloat()
+            setColor(resources.getColor(R.color.accent_soft, theme))
+            // 边框用 40% 透明度的强调色：既能标出选中，又不会抢标题的视觉权重
+            val accent = resources.getColor(R.color.accent, theme)
+            setStroke(px(1), (accent and 0x00FFFFFF) or 0x66000000)
         }
         mTabs = arrayOf(
             findViewById(R.id.tab_layout),
@@ -148,6 +156,8 @@ class SettingsActivity : Activity() {
             val index = i
             mTabs[i].setOnClickListener { switchTab(index) }
         }
+        // 关闭设置：重建桌面让改动生效（与返回键同一路径）
+        findViewById<View>(R.id.btn_settings_close).setOnClickListener { restartLauncher() }
         switchTab(0)
 
         bindLayoutTab()
@@ -163,6 +173,12 @@ class SettingsActivity : Activity() {
         mUpdater?.release()
         mUpdater = null
         super.onDestroy()
+    }
+
+    /** 与桌面一致：系统栏可能在切前台/下拉通知后重新出现，拿回焦点时重申隐藏 */
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) SystemBars.hide(this)
     }
 
     /** 资源创建前写入主题模式（AUTO/日/夜）的 uiMode 夜位；AUTO 为 no-op 跟随系统 */
@@ -188,15 +204,20 @@ class SettingsActivity : Activity() {
         finish()
     }
 
-    /** 左侧选项卡切换：选中项卡片底 + 主文字色，其余透明 + 次文字色 */
+    /** 左侧选项卡切换：选中项卡片底 + 主文字色 + 强调色图标，其余透明 + 次文字色 */
     private fun switchTab(index: Int) {
-        val primary = resources.getColor(R.color.foreground, theme)
         val secondary = resources.getColor(R.color.foreground_secondary, theme)
+        val accent = resources.getColor(R.color.accent, theme)
+        val inactiveBg = getDrawable(R.drawable.bg_tab_item)
         for (i in mTabs.indices) {
             val active = i == index
-            mTabs[i].background = if (active) mTabActiveBg else null
-            mTabs[i].setTextColor(if (active) primary else secondary)
+            mTabs[i].background = if (active) mTabActiveBg else inactiveBg
+            mTabs[i].setTextColor(if (active) accent else secondary)
             mTabs[i].paint.isFakeBoldText = active
+            mTabs[i].setCompoundDrawablesRelativeWithIntrinsicBounds(mTabIcons[i], 0, 0, 0)
+            mTabs[i].compoundDrawablesRelative.forEach {
+                it?.setTint(if (active) accent else secondary)
+            }
             mPanels[i].visibility = if (active) View.VISIBLE else View.GONE
         }
     }
@@ -219,13 +240,40 @@ class SettingsActivity : Activity() {
         val sw = resources.displayMetrics.widthPixels
         val sh = resources.displayMetrics.heightPixels
 
-        // 通用按钮（复用 ThemeButton 样式）：用于布局行 设默认/删除/重命名/复制/属性/设计器
-        fun actionButton(text: String, onClick: () -> Unit): Button =
-            Button(ctx).apply {
+        // 行内操作胶囊：自绘图标 + 文案，常态 surface_variant，主操作（设计器）用 accent 实心
+        fun chip(text: String, iconRes: Int, accent: Boolean = false, onClick: () -> Unit): TextView =
+            TextView(ctx).apply {
                 this.text = text
-                ThemeButtonUtil.apply(this)
+                setTextSize(TypedValue.COMPLEX_UNIT_PX, 13f)
+                includeFontPadding = false
+                gravity = android.view.Gravity.CENTER
+                val fg = if (accent) android.graphics.Color.WHITE else getColor(R.color.foreground_secondary)
+                setTextColor(fg)
+                background = getDrawable(if (accent) R.drawable.bg_design_primary else R.drawable.bg_action_chip)
+                setCompoundDrawablesRelativeWithIntrinsicBounds(iconRes, 0, 0, 0)
+                compoundDrawablePadding = px(5)
+                compoundDrawablesRelative.forEach { it?.setTint(fg) }
+                Ui.scaleStartIcon(this, px(13))
+                setPadding(px(9), 0, px(11), 0)
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT, px(32)
+                ).apply { marginEnd = px(8) }
+                isClickable = true
                 setOnClickListener { onClick() }
             }
+
+        // 行首状态标签（当前默认 / 内置只读）
+        fun tag(text: String, accentTag: Boolean): TextView = TextView(ctx).apply {
+            this.text = text
+            setTextSize(TypedValue.COMPLEX_UNIT_PX, 11f)
+            includeFontPadding = false
+            setTextColor(getColor(if (accentTag) R.color.accent else R.color.foreground_tertiary))
+            background = getDrawable(if (accentTag) R.drawable.bg_tag_accent else R.drawable.bg_tag_neutral)
+            setPadding(px(8), px(3), px(8), px(3))
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { marginStart = px(8) }
+        }
 
         // 复制布局为「布局N」并激活应用
         fun copyLayout(srcName: String) {
@@ -239,88 +287,110 @@ class SettingsActivity : Activity() {
             rebuildLayoutList()
         }
 
+        fun deleteLayout(name: String) {
+            compactDialog(
+                "删除布局",
+                message("确定删除「$name」？"),
+                listOf(
+                    "取消" to { },
+                    "删除" to {
+                        LayoutRepository.delete(ctx, name)
+                        PageHost.instance?.applyLayout(LayoutRepository.activeName(ctx))
+                        rebuildLayoutList()
+                    }
+                )
+            )
+        }
+
+        fun renameLayout(name: String) {
+            val input = android.widget.EditText(ctx)
+            input.setText(name)
+            // 输入框统一配色（surface_variant 底 + foreground 字），去系统下划线风格
+            input.setTextColor(ctx.getColor(R.color.foreground))
+            input.setTextSize(TypedValue.COMPLEX_UNIT_PX, 15f)
+            input.setBackgroundResource(R.drawable.bg_input)
+            input.setPadding(12, 10, 12, 10)
+            compactDialog(
+                "重命名布局",
+                input,
+                listOf(
+                    "取消" to { },
+                    "确定" to {
+                        val newName = input.text.toString().trim()
+                        // 禁逗号/换行：布局名进入 app_bindings / drawer_order 的
+                        // 逗号分隔 token（layout:<名>），含分隔符会破坏解析
+                        val valid = newName.isNotEmpty() && newName != name &&
+                            !newName.contains(',') && !newName.contains('\n') &&
+                            !LayoutRepository.listNames(ctx).any { it == newName }
+                        if (valid) {
+                            val src = LayoutRepository.load(ctx, name, sw, sh)
+                            if (src != null) {
+                                LayoutRepository.save(ctx, NamedLayout(newName, src.page))
+                                LayoutRepository.delete(ctx, name)
+                                if (active == name) {
+                                    LayoutRepository.setActive(ctx, newName)
+                                    PageHost.instance?.applyLayout(newName)
+                                }
+                                rebuildLayoutList()
+                            }
+                        }
+                    }
+                )
+            )
+        }
+
         fun nameRow(name: String, isBuiltin: Boolean) {
-            val row = LinearLayout(ctx).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = android.view.Gravity.CENTER_VERTICAL
-                // 与应用/通用界面的 CheckRow 同款配色：bg_app_order_row 背景、64px 高、行间 6px
+            val isDefault = name == active
+            // 卡片：名称行 + 操作行；操作不再挤在名称右侧，避免一排等宽按钮的压迫感
+            val card = LinearLayout(ctx).apply {
+                orientation = LinearLayout.VERTICAL
                 setBackgroundResource(R.drawable.bg_app_order_row)
                 layoutParams = LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.MATCH_PARENT, 64).apply { topMargin = 6 }
-                setPadding(16, 0, 16, 0)
+                    LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply { topMargin = px(8) }
+                setPadding(px(16), px(12), px(16), px(12))
             }
-            row.addView(TextView(ctx).apply {
+
+            val titleRow = LinearLayout(ctx).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = android.view.Gravity.CENTER_VERTICAL
+            }
+            titleRow.addView(TextView(ctx).apply {
                 text = name
-                // 与应用/通用行主文字一致：20px + foreground（未显式设色会走主题默认色，色值有偏差）
-                setTextSize(TypedValue.COMPLEX_UNIT_PX, 20f)
-                setTextColor(resources.getColor(R.color.foreground, theme))
+                setTextSize(TypedValue.COMPLEX_UNIT_PX, 19f)
+                setTextColor(getColor(R.color.foreground))
                 layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
                 maxLines = 1
+                ellipsize = android.text.TextUtils.TruncateAt.END
             })
-            // 设为默认布局（启动时加载）：当前默认置灰不可点
-            val isDefault = name == active
-            row.addView(actionButton(if (isDefault) "✅ 默认" else "⭐ 设默认") {
-                LayoutRepository.setActive(ctx, name)
-                PageHost.instance?.applyLayout(name)
-                Toast.makeText(ctx, "已设「$name」为默认布局", Toast.LENGTH_SHORT).show()
-                rebuildLayoutList()
-            }.apply { isEnabled = !isDefault })
-            if (isBuiltin) {
-                row.addView(actionButton("📋 复制") { copyLayout(name) })
-            } else {
-                row.addView(actionButton("🗑️ 删除") {
-                compactDialog(
-                    "删除布局",
-                    message("确定删除「$name」？"),
-                    listOf(
-                        "取消" to { },
-                        "删除" to {
-                            LayoutRepository.delete(ctx, name)
-                            PageHost.instance?.applyLayout(LayoutRepository.activeName(ctx))
-                            rebuildLayoutList()
-                        }
-                    )
-                )
-            })
-                row.addView(actionButton("✏️ 重命名") {
-                    val input = android.widget.EditText(ctx)
-                    input.setText(name)
-                    // 输入框统一配色（surface_variant 底 + foreground 字），去系统下划线风格
-                    input.setTextColor(ctx.getColor(com.android.launcher37.R.color.foreground))
-                    input.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, 15f)
-                    input.setBackgroundResource(com.android.launcher37.R.drawable.bg_input)
-                    input.setPadding(12, 10, 12, 10)
-                    compactDialog(
-                        "重命名布局",
-                        input,
-                        listOf(
-                            "取消" to { },
-                            "确定" to {
-                                val newName = input.text.toString().trim()
-                                // 禁逗号/换行：布局名进入 app_bindings / drawer_order 的
-                                // 逗号分隔 token（layout:<名>），含分隔符会破坏解析
-                                val valid = newName.isNotEmpty() && newName != name &&
-                                    !newName.contains(',') && !newName.contains('\n') &&
-                                    !LayoutRepository.listNames(ctx).any { it == newName }
-                                if (valid) {
-                                    val src = LayoutRepository.load(ctx, name, sw, sh)
-                                    if (src != null) {
-                                        LayoutRepository.save(ctx, NamedLayout(newName, src.page))
-                                        LayoutRepository.delete(ctx, name)
-                                        if (active == name) {
-                                            LayoutRepository.setActive(ctx, newName)
-                                            PageHost.instance?.applyLayout(newName)
-                                        }
-                                        rebuildLayoutList()
-                                    }
-                                }
-                            }
-                        )
-                    )
+            if (isDefault) titleRow.addView(tag("当前默认", true))
+            else if (isBuiltin) titleRow.addView(tag("内置只读", false))
+            card.addView(titleRow)
+
+            val actions = LinearLayout(ctx).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = android.view.Gravity.CENTER_VERTICAL
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply { topMargin = px(10) }
+            }
+            if (!isDefault) {
+                actions.addView(chip("设默认", R.drawable.ic_star) {
+                    LayoutRepository.setActive(ctx, name)
+                    PageHost.instance?.applyLayout(name)
+                    Toast.makeText(ctx, "已设「$name」为默认布局", Toast.LENGTH_SHORT).show()
+                    rebuildLayoutList()
                 })
-                row.addView(actionButton("⚙️ 属性") { showLayoutProps(name) })
-                // 设计器入口（原顶部「布局设计」按钮移此）：先切到该布局，再以设计模式拉起桌面
-                row.addView(actionButton("🎨 设计器") {
+            }
+            if (!isBuiltin) {
+                actions.addView(chip("重命名", R.drawable.ic_pencil) { renameLayout(name) })
+                actions.addView(chip("属性", R.drawable.ic_sliders) { showLayoutProps(name) })
+            }
+            actions.addView(chip("复制", R.drawable.ic_copy) { copyLayout(name) })
+            if (!isBuiltin) {
+                actions.addView(chip("删除", R.drawable.ic_trash) { deleteLayout(name) })
+                // 设计器入口（主操作）：先切到该布局，再以设计模式拉起桌面
+                actions.addView(chip("设计器", R.drawable.ic_frame, accent = true) {
                     if (name != LayoutRepository.activeName(ctx)) {
                         PageHost.instance?.applyLayout(name)
                     }
@@ -330,15 +400,16 @@ class SettingsActivity : Activity() {
                             .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
                     )
                 })
-                row.addView(actionButton("📋 复制") { copyLayout(name) })
             }
-            container.addView(row)
+            card.addView(actions)
+            container.addView(card)
         }
 
         for (name in names) nameRow(name, LayoutRepository.isBuiltIn(name))
     }
 
-    /** 单布局属性：状态栏显隐 + 控件间距 + 屏幕边距（保存并应用） */
+    /** 单布局属性：控件间距 + 屏幕边距（保存并应用）。
+     *  状态栏已改为桌面自绘的固定顶栏，不再提供"隐藏状态栏"开关。 */
     private fun showLayoutProps(name: String) {
         val ctx = this
         val sw = resources.displayMetrics.widthPixels
@@ -349,21 +420,6 @@ class SettingsActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             setPadding(px(24), px(8), px(24), 0)
         }
-        var hideBar = page?.hideStatusBar ?: false
-        box.addView(LinearLayout(ctx).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = android.view.Gravity.CENTER_VERTICAL
-            addView(TextView(ctx).apply {
-                text = "显示状态栏"
-                setTextSize(TypedValue.COMPLEX_UNIT_PX, 15f)
-                setTextColor(getColor(R.color.foreground))
-                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-            })
-            addView(android.widget.CheckBox(ctx).apply {
-                isChecked = !(page?.hideStatusBar ?: false)
-                setOnCheckedChangeListener { _, checked -> hideBar = !checked }
-            })
-        })
 
         fun sliderRow(label: String, value: Int, onApply: (Int) -> Unit): android.view.View {
             val row = LinearLayout(ctx).apply {
@@ -425,7 +481,7 @@ class SettingsActivity : Activity() {
             box,
             listOf(
                 "取消" to { },
-                "确定" to { savePage { it.copy(hideStatusBar = hideBar) } }
+                "确定" to { savePage { it } }
             )
         )
     }
@@ -503,12 +559,11 @@ class SettingsActivity : Activity() {
             DrawerAdapter.TAG_CLEAN, DrawerAdapter.TAG_SPLIT_NEW, DrawerAdapter.TAG_GOHOME,
             DrawerAdapter.TAG_RESTART
         )
-        val emojis = listOf(
-            MapFeature.SETTINGS_EMOJI, MapFeature.HOME_EMOJI, MapFeature.COMPANY_EMOJI,
-            MapFeature.CLEAN_EMOJI, MapFeature.SPLIT_EMOJI, MapFeature.GOHOME_EMOJI,
-            MapFeature.RESTART_EMOJI
+        val features = listOf(
+            MapFeature.SETTINGS, MapFeature.HOME, MapFeature.COMPANY,
+            MapFeature.CLEAN, MapFeature.SPLIT, MapFeature.GOHOME, MapFeature.RESTART
         )
-        for (i in tags.indices) rows.add(OrderRow(tags[i], names[i], Store.normalizedEmoji(this, emojis[i])))
+        for (i in tags.indices) rows.add(OrderRow(tags[i], names[i], MapFeature.icon(this, features[i])))
         // 已保存布局（与 DrawerAdapter 同序：内置 + 用户），参与应用排序
         for (name in LayoutRepository.listNames(this)) {
             rows.add(OrderRow(
@@ -558,7 +613,7 @@ class SettingsActivity : Activity() {
                 if (checked) mAppHidden.add(row.tag) else mAppHidden.remove(row.tag)
                 Store.saveDrawerHidden(this@SettingsActivity, mAppHidden)
             }
-            v.findViewById<TextView>(R.id.btn_move_up).setOnClickListener {
+            v.findViewById<View>(R.id.btn_move_up).setOnClickListener {
                 if (idx > 0) {
                     val tag = mAppOrder.removeAt(idx)
                     mAppOrder.add(idx - 1, tag)
@@ -566,7 +621,7 @@ class SettingsActivity : Activity() {
                     rebuildAppsPanel()
                 }
             }
-            v.findViewById<TextView>(R.id.btn_move_down).setOnClickListener {
+            v.findViewById<View>(R.id.btn_move_down).setOnClickListener {
                 if (idx < mAppOrder.size - 1) {
                     val tag = mAppOrder.removeAt(idx)
                     mAppOrder.add(idx + 1, tag)
@@ -635,12 +690,12 @@ class SettingsActivity : Activity() {
         val cur = prefs().getInt(key, def).coerceIn(10, max)
         bar.max = max - 10
         bar.progress = cur - 10
-        valTv.text = "$cur px"
+        valTv.text = "${cur}px"
         bar.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(sb: SeekBar, progress: Int, fromUser: Boolean) {
                 if (!fromUser) return
                 val v = progress + 10
-                valTv.text = "$v px"
+                valTv.text = "${v}px"
                 prefs().edit().putInt(key, v).apply()
             }
             override fun onStartTrackingTouch(sb: SeekBar) {}
@@ -654,7 +709,7 @@ class SettingsActivity : Activity() {
     /**
      * 主题模式三选（AUTO/日/夜，util/ThemeMode）：写入 SP 后 recreate 让设置页自身
      * 按新模式重解析 -night 资源；桌面在返回时经 restartLauncher 重建生效。
-     * 选中项加 ✓ 并禁用（与布局行"设默认"同款反馈）。
+     * 选中项显示对勾图标并禁用（与布局行"设默认"同款反馈，图标为自绘矢量）。
      */
     private fun bindThemeMode() {
         val labels = mapOf(
@@ -662,18 +717,22 @@ class SettingsActivity : Activity() {
             ThemeMode.MODE_DAY to "日",
             ThemeMode.MODE_NIGHT to "夜"
         )
-        val buttons = mapOf(
-            ThemeMode.MODE_AUTO to findViewById<Button>(R.id.btn_theme_auto),
-            ThemeMode.MODE_DAY to findViewById<Button>(R.id.btn_theme_day),
-            ThemeMode.MODE_NIGHT to findViewById<Button>(R.id.btn_theme_night)
+        val views = mapOf(
+            ThemeMode.MODE_AUTO to findViewById<TextView>(R.id.btn_theme_auto),
+            ThemeMode.MODE_DAY to findViewById<TextView>(R.id.btn_theme_day),
+            ThemeMode.MODE_NIGHT to findViewById<TextView>(R.id.btn_theme_night)
         )
         fun refresh() {
             val cur = prefs().getInt(KEY_THEME_MODE, ThemeMode.MODE_AUTO)
-            for ((mode, btn) in buttons) {
+            val selectedBg = getDrawable(R.drawable.bg_segment_selected)
+            for ((mode, tv) in views) {
                 val selected = mode == cur
-                btn.text = if (selected) "✓ ${labels[mode]}" else labels[mode]
-                btn.isEnabled = !selected
-                btn.setOnClickListener {
+                tv.text = labels[mode]
+                tv.background = if (selected) selectedBg else null
+                tv.setTextColor(getColor(if (selected) R.color.accent else R.color.foreground_secondary))
+                tv.paint.isFakeBoldText = selected
+                tv.setOnClickListener {
+                    if (prefs().getInt(KEY_THEME_MODE, ThemeMode.MODE_AUTO) == mode) return@setOnClickListener
                     prefs().edit().putInt(KEY_THEME_MODE, mode).apply()
                     recreate()
                 }
@@ -684,7 +743,6 @@ class SettingsActivity : Activity() {
 
     private fun bindGeneralTab() {
         bindCheck(R.id.cb_home_direct_drawer, KEY_HOME_DIRECT_APP_DRAWER)
-        bindCheck(R.id.cb_opaque_status_bar, KEY_OPAQUE_STATUS_BAR, def = false)
         bindThemeMode()
         val box = findViewById<LinearLayout>(R.id.box_general_seeks)
         // 默认 250：与 VdWidget.startDelayMs / MapPipHost.launchDelayMs 的读取方缺省一致

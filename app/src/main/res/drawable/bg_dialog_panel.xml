@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 对话框底板：surface + 1px 描边 + 20px 圆角（替代整块纯色矩形） -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="@color/surface" />
+    <stroke android:width="1px" android:color="@color/divider" />
+    <corners android:radius="20px" />
+</shape>

@@ -15,21 +15,27 @@ import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
 
 /**
- * 应用图标归一化管线。
+ * 图标渲染管线（统一视觉规格）。
  *
- * 输入：任意来源的 [Drawable]（普通 drawable / AdaptiveIconDrawable / vector / 等）。
- * 输出：归一化到 128×128 像素、20% 圆角、纯色卡片底（surfaceVariant→outline 渐变）。
+ * 三种输出来源，最终都归一化为 128×128 像素、24% 圆角的位图：
+ * 1. [normalizedIcon]      第三方应用图标（自适应/普通 drawable → 圆角归一化，透明图标补底）
+ * 2. [normalizedGlyphIcon] 项目内自绘矢量图标 + 中性色底板（抽屉入口、布局入口等）
+ * 3. [normalizedSplitIcon] 分屏组合图标（左右各半 + 斜切分割线）
  *
- * 透明边缘的图标自动加 backdrop（统计像素均值并提亮到 ≥150 亮度）。
+ * 自绘图标底板 = 功能色 → 同色深浅渐变，glyph 统一白色 56% 尺寸：
+ * 不依赖任何字体字形，因此不会出现 emoji 在不同系统字体下「缺字变方框」的问题。
  *
- * 缓存：所有结果走 [IconCache]（按 bitmap 字节数统计，16MB 封顶）。
+ * 缓存：全部结果走 [IconCache]（按 bitmap 字节数统计，16MB 封顶）。
  */
 object IconNormalizer {
 
     private const val NORM_SIZE = 128
-    private const val CORNER_RADIUS = NORM_SIZE * 0.20f
+    private const val CORNER_RADIUS = NORM_SIZE * 0.24f
     private const val BACKDROP_MIN_BRIGHTNESS = 150
-    private const val EMOJI_FILL = 0.70f
+
+    /** glyph 在底板内的占比（留出统一呼吸边距） */
+    private const val GLYPH_FILL = 0.60f
+
     private const val SPLIT_SLANT_TOP = NORM_SIZE * 0.625f
     private const val SPLIT_SLANT_BOTTOM = NORM_SIZE * 0.375f
 
@@ -42,30 +48,44 @@ object IconNormalizer {
         return n
     }
 
+    /**
+     * 自绘矢量图标 → 圆角色块（底板色由 [tileColorRes] 指定）。
+     * 与 emoji 渲染不同，这里只依赖 vector path，不依赖字体字形。
+     */
     @JvmStatic
-    fun normalizedGlyphIcon(c: Context, resId: Int): Drawable? {
-        // glyph 图标带 foreground_secondary tint：缓存 key 须含日夜标识，
-        // 否则 uiMode 切换后命中旧色缓存
-        val night = (c.resources.configuration.uiMode and
-            android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==
-            android.content.res.Configuration.UI_MODE_NIGHT_YES
-        val key = "glyph:$resId:$night"
+    @JvmOverloads
+    fun normalizedGlyphIcon(c: Context, resId: Int, tileColorRes: Int = R.color.tile_neutral): Drawable? {
+        val tile = try {
+            c.getColor(tileColorRes)
+        } catch (_: Exception) {
+            c.resources.getColor(R.color.tile_neutral)
+        }
+        return tiledIcon(c, resId, tile)
+    }
+
+    /** 自绘矢量图标 → 指定底色的圆角色块 */
+    @JvmStatic
+    fun tiledIcon(c: Context, resId: Int, tileColor: Int): Drawable? {
+        val key = "tile:$resId:$tileColor"
         IconCache.normalizedCache().get(key)?.let { return it }
-        val d: Drawable = try {
+        val glyph: Drawable = try {
             c.resources.getDrawable(resId, c.theme).mutate().apply {
-                setTint(c.resources.getColor(R.color.foreground_secondary))
+                setTint(android.graphics.Color.WHITE)
             }
-        } catch (e: Exception) {
+        } catch (_: Exception) {
             return null
         }
         val out = Bitmap.createBitmap(NORM_SIZE, NORM_SIZE, Bitmap.Config.ARGB_8888)
-        drawBgGradient(c, Canvas(out))
-        val size = (NORM_SIZE * EMOJI_FILL).toInt()
+        val cv = Canvas(out)
+        cv.drawRoundRect(
+            RectF(0f, 0f, NORM_SIZE.toFloat(), NORM_SIZE.toFloat()),
+            CORNER_RADIUS, CORNER_RADIUS, tilePaint(tileColor)
+        )
+        val size = (NORM_SIZE * GLYPH_FILL).toInt()
         val off = (NORM_SIZE - size) / 2
-        d.setBounds(off, off, off + size, off + size)
-        d.draw(Canvas(out))
-        val result = BitmapDrawable(c.resources, rounded(out))
-        out.recycle()
+        glyph.setBounds(off, off, off + size, off + size)
+        glyph.draw(cv)
+        val result = BitmapDrawable(c.resources, out)
         IconCache.normalizedCache().put(key, result)
         return result
     }
@@ -108,60 +128,27 @@ object IconNormalizer {
         return d
     }
 
-    @JvmStatic
-    fun normalizedEmoji(c: Context, emoji: String): Drawable? {
-        val key = "emoji:$emoji"
-        IconCache.normalizedCache().get(key)?.let { return it }
-        val p = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
-            textSize = 100f
+    /** 功能色底板：上亮下暗的同色渐变 + 顶部 1px 高光，避免纯色块的塑料感 */
+    private fun tilePaint(tileColor: Int): Paint {
+        val r = (tileColor shr 16) and 0xFF
+        val g = (tileColor shr 8) and 0xFF
+        val b = tileColor and 0xFF
+        fun mix(v: Int, target: Int, k: Float) = (v + (target - v) * k).toInt().coerceIn(0, 255)
+        val topColor = 0xFF000000.toInt() or
+            (mix(r, 255, 0.16f) shl 16) or (mix(g, 255, 0.16f) shl 8) or mix(b, 255, 0.16f)
+        val botColor = 0xFF000000.toInt() or
+            (mix(r, 0, 0.12f) shl 16) or (mix(g, 0, 0.12f) shl 8) or mix(b, 0, 0.12f)
+        return Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            shader = LinearGradient(
+                0f, 0f, 0f, NORM_SIZE.toFloat(), topColor, botColor, Shader.TileMode.CLAMP
+            )
         }
-        val bounds = Rect()
-        p.getTextBounds(emoji, 0, emoji.length, bounds)
-        if (bounds.isEmpty) return null
-        val scale = NORM_SIZE * EMOJI_FILL / maxOf(bounds.width(), bounds.height()).toFloat()
-        p.textSize = 100f * scale
-        p.getTextBounds(emoji, 0, emoji.length, bounds)
-        val out = Bitmap.createBitmap(NORM_SIZE, NORM_SIZE, Bitmap.Config.ARGB_8888)
-        val cv = Canvas(out)
-        // 先离屏渲染 emoji 采样主色，用于背景渐变
-        val tmp = Bitmap.createBitmap(NORM_SIZE, NORM_SIZE, Bitmap.Config.ARGB_8888)
-        Canvas(tmp).drawText(
-            emoji,
-            (NORM_SIZE - bounds.width()) / 2f - bounds.left,
-            (NORM_SIZE - bounds.height()) / 2f - bounds.top,
-            p
-        )
-        val bgPaint = sampledGradientPaint(c, tmp)
-        tmp.recycle()
-        cv.drawRoundRect(RectF(0f, 0f, NORM_SIZE.toFloat(), NORM_SIZE.toFloat()), CORNER_RADIUS, CORNER_RADIUS, bgPaint)
-        cv.drawText(
-            emoji,
-            (NORM_SIZE - bounds.width()) / 2f - bounds.left,
-            (NORM_SIZE - bounds.height()) / 2f - bounds.top,
-            p
-        )
-        val d = BitmapDrawable(c.resources, rounded(out).also { out.recycle() })
-        IconCache.normalizedCache().put(key, d)
-        return d
-    }
-
-    private fun sampledGradientPaint(c: Context, src: Bitmap): Paint {
-        val avg = averageColor(src, intArrayOf(0x5F, 0x6B, 0x78))
-        brightenToward(avg, 120) // 提亮，避免过暗
-        // 与 surface_variant 混合 30% 保持主题一致性
-        val themeBg = c.resources.getColor(R.color.surface_variant)
-        val tr = (themeBg shr 16) and 0xFF; val tg = (themeBg shr 8) and 0xFF; val tb = themeBg and 0xFF
-        avg[0] = (avg[0] * 0.7f + tr * 0.3f).toInt()
-        avg[1] = (avg[1] * 0.7f + tg * 0.3f).toInt()
-        avg[2] = (avg[2] * 0.7f + tb * 0.3f).toInt()
-        return Paint(Paint.ANTI_ALIAS_FLAG).apply { shader = gradientShader(avg, NORM_SIZE) }
     }
 
     /**
      * 采样图标主色（步长 7，仅统计 alpha ≥ 24 的像素），返回 `[r, g, b]`。
      *
-     * 两条渐变底板路径共用；[fallback] 为无有效像素时的兜底 RGB
-     * （emoji 底板与透明图标底板原本取色不同，故作为参数保留）。
+     * @param fallback 无有效像素时的兜底 RGB
      */
     private fun averageColor(src: Bitmap, fallback: IntArray): IntArray {
         var r = 0; var g = 0; var b = 0; var n = 0
@@ -280,7 +267,7 @@ object IconNormalizer {
     }
 
     /**
-     * 在画布上绘制 surfaceVariant→outline 渐变 + 圆角的图标背景卡（共享 NORM_SIZE × NORM_SIZE 尺寸）。
+     * 在画布上绘制 surfaceVariant→divider 渐变 + 圆角的图标背景卡（分屏图标底板用）。
      */
     private fun drawBgGradient(c: Context, cv: Canvas) {
         val bg = Paint(Paint.ANTI_ALIAS_FLAG).apply {

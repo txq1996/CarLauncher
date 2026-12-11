@@ -46,11 +46,11 @@ AppQuery · MemoryCleaner · SplitRepository · Store · UpdateChecker · Update
 AppDrawer · DrawerActions · DrawerAdapter · DrawerOverlay · DrawerService · DrawerStats
 
 ### `home/`
-LyricsSource · UpdateDelegate
+LyricsSource · SystemStatusBar · UpdateDelegate
 
 ### `home/widget/`
 AppListWidget · DesignerController · LayoutRepository · LyricsWidget · MusicAppPicker ·
-PageHost · SpeedWidget · StatusBarWidget · TimeWidget · VdWidget · WidgetHost · WidgetProp ·
+PageHost · SpeedWidget · TimeWidget · VdWidget · WidgetHost · WidgetProp ·
 WidgetSpec · WidgetView
 
 ### `music/`

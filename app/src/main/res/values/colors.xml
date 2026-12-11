@@ -1,32 +1,55 @@
 <resources>
 
+	<!-- ═══ 基础色板（日间）══════════════════════════════════════════
+	     层级：background（页面底） < surface（卡片） < surface_variant（卡片内嵌/次级）
+	     交互态用 surface_highlight；accent 仅用于「当前选中 / 主操作」等少量强调。
+	     1280×720 车机屏观看距离较远，前景色对比度整体拉高。 -->
+
 	<!-- 页面背景：整个 Launcher 的最底层背景 -->
-	<color name="background">#F7F8FA</color>
+	<color name="background">#EDF1F6</color>
 
 	<!-- 一级容器：卡片、按钮、普通组件 -->
-	<color name="surface">#DEE2E7</color>
+	<color name="surface">#FFFFFF</color>
 
-	<!-- 二级容器：输入框、进度条底、特殊组件、次级区域 -->
-	<color name="surface_variant">#C0C6CD</color>
+	<!-- 二级容器：输入框、进度条底、格子底、次级区域 -->
+	<color name="surface_variant">#E5EAF1</color>
+
+	<!-- 轻量标签底（角标/胶囊）：比卡片略深，不抢主内容 -->
+	<color name="surface_soft">#F3F6FA</color>
 
 	<!-- 交互状态：Pressed、Selected、Focused、对话框等强调区域 -->
-        <color name="surface_highlight">#ADB4BC</color>
+	<color name="surface_highlight">#D5DDE7</color>
 
 	<!-- 一级内容：标题、正文、主要文字、主要 Icon -->
-	<color name="foreground">#121820</color>
+	<color name="foreground">#0E1520</color>
 
 	<!-- 二级内容：副标题、单位、辅助信息、次要文字 -->
-	<color name="foreground_secondary">#424D59</color>
+	<color name="foreground_secondary">#46536A</color>
 
 	<!-- 三级内容：弱辅助信息、次要提示、低优先级文字 -->
-	<color name="foreground_tertiary">#68737F</color>
+	<color name="foreground_tertiary">#77859A</color>
 
 	<!-- 结构边界：分割线、边框、描边 -->
-        <color name="divider">#99A1AA</color>
+	<color name="divider">#DCE3EC</color>
 
-    <!-- 红绿灯（固定视觉语言，不随日/夜切换） -->
-    <color name="trafficRed">#FFFF5252</color>
-    <color name="trafficYellow">#FFFFD740</color>
-    <color name="trafficGreen">#FF69F0AE</color>
+	<!-- 强调色：当前选中项、主操作、聚焦态（少量使用，避免彩色泛滥） -->
+	<color name="accent">#2F6FEB</color>
+	<!-- 强调色的低饱和底（tab 选中底、状态胶囊） -->
+	<color name="accent_soft">#DEE8FD</color>
+
+	<!-- 红绿灯（固定视觉语言，不随日/夜切换） -->
+	<color name="trafficRed">#FFFF5252</color>
+	<color name="trafficYellow">#FFFFD740</color>
+	<color name="trafficGreen">#FF69F0AE</color>
+
+	<!-- ═══ 功能图标底板色（自绘统一图标，日/夜共用同一套饱和色）═══ -->
+	<color name="tile_neutral">#71809A</color>
+	<color name="tile_settings">#4A5A72</color>
+	<color name="tile_home">#2F6FEB</color>
+	<color name="tile_company">#E08A2E</color>
+	<color name="tile_clean">#15A085</color>
+	<color name="tile_split">#7B5CD6</color>
+	<color name="tile_gohome">#0E8CA8</color>
+	<color name="tile_restart">#D6553F</color>
 
 </resources>

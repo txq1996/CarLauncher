@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 设计器工具栏底板：悬浮圆角面板（surface + 细描边），与卡片同一套视觉语言 -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <solid android:color="@color/surface" />
+    <stroke android:width="1px" android:color="@color/divider" />
+    <corners android:radius="14px" />
+</shape>
