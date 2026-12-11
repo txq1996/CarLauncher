@@ -1,9 +1,11 @@
 package com.android.launcher37
 import com.android.launcher37.navi.AmapNaviListener
 import com.android.launcher37.navi.BaiduNaviProbe
+import com.android.launcher37.navi.NaviMini
 import com.android.launcher37.navi.NaviSource
 import com.android.launcher37.navi.SpeedSource
 import com.android.launcher37.navi.WeCarNaviListener
+import com.android.launcher37.navi.WeCarSdkProbe
 import com.android.launcher37.music.MediaHub
 import com.android.launcher37.home.widget.LayoutRepository
 
@@ -28,6 +30,10 @@ class LauncherApp : Application() {
         // 百度地图车机版没有导航广播，只有 AIDL（IMapAutoAPIService 的 JSON 命令通道）：
         // 先起一个探针把接口描述符与试探命令的返回打出来，协议确认后再接线
         BaiduNaviProbe.start(this)
+        // 状态栏导航摘要：把高德/腾讯两路数据归一成「转向 + 距离 + 灯态」的迷你状态
+        NaviMini.start()
+        // 腾讯红绿灯倒计时：广播里没有，试 AIDL getTrafficGuideInfo / getNewestGuideInfo
+        WeCarSdkProbe.start(this)
         // 多实例 Widget 共享的系统资源客户端：attach 上下文后由首/末监听者惰性启停，
         // 避免同类多实例时重复 bindService / registerReceiver / 轮询
         SpeedSource.attach(this)

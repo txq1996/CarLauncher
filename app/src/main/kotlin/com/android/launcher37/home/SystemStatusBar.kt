@@ -5,6 +5,8 @@ import com.android.launcher37.SettingsActivity
 import com.android.launcher37.drawer.CpuSampler
 import com.android.launcher37.drawer.DrawerStats
 import com.android.launcher37.navi.AmapNaviListener
+import com.android.launcher37.navi.NaviMini
+import com.android.launcher37.navi.NaviTextClient
 import com.android.launcher37.navi.SpeedClient
 import com.android.launcher37.navi.SpeedSource
 import com.android.launcher37.util.MainThread
@@ -14,6 +16,7 @@ import com.android.launcher37.util.SharedExecutor
 import android.bluetooth.BluetoothManager
 import android.content.Context
 import android.content.Intent
+import android.content.res.ColorStateList
 import android.graphics.Typeface
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
@@ -48,7 +51,7 @@ import java.util.Locale
 class SystemStatusBar @JvmOverloads constructor(
     context: Context,
     attrs: AttributeSet? = null
-) : FrameLayout(context, attrs), SpeedClient.Listener {
+) : FrameLayout(context, attrs), SpeedClient.Listener, NaviMini.Listener {
 
     /** 顶栏条目：图标 + 可选文字（连接图标无文字） */
     private class Item(val icon: ImageView, val text: TextView?)
@@ -57,6 +60,14 @@ class SystemStatusBar @JvmOverloads constructor(
     private var tvDate: TextView? = null
     private var itemsRow: LinearLayout? = null
     private var btnSettings: View? = null
+
+    // ── 导航摘要（转向 + 距离 + 灯态）────────────────────
+    private var naviChip: LinearLayout? = null
+    private var naviIcon: ImageView? = null
+    private var naviDist: TextView? = null
+    private var naviDot: View? = null
+    private var naviSec: TextView? = null
+    private var naviDivider: View? = null
 
     private val items = LinkedHashMap<String, Item>()
     private val prefs = Prefs.of(context)
@@ -121,11 +132,13 @@ class SystemStatusBar @JvmOverloads constructor(
         lastConnCheck = 0L
         lastSysCheck = 0L
         SpeedSource.addListener(this)
+        NaviMini.addListener(this)
         start()
     }
 
     override fun onDetachedFromWindow() {
         stop()
+        NaviMini.removeListener(this)
         SpeedSource.removeListener(this)
         super.onDetachedFromWindow()
     }
@@ -212,6 +225,7 @@ class SystemStatusBar @JvmOverloads constructor(
         for (key in readOrder()) {
             if (!show(key)) continue
             when (key) {
+                ITEM_NAVI -> Unit // 导航摘要固定在最前，装配阶段单独处理（见下）
                 ITEM_CONN -> {
                     // 连接态只保留图标：开/关与信号强弱用透明度表达
                     val b = bucket(categoryOf(key))
@@ -232,13 +246,140 @@ class SystemStatusBar @JvmOverloads constructor(
             }
         }
 
+        // 导航摘要固定排在信息组最前（紧跟日期），不参与分组排序：
+        // 它是一条会随导航状态出现/消失的复合信息，自带尾部分隔线，隐藏时整体不占位。
+        var hasVisible = false
+        if (show(ITEM_NAVI)) {
+            val chip = buildNaviChip()
+            row.addView(chip)
+            if (chip.visibility == View.VISIBLE) hasVisible = true
+        }
+
         for (g in groups) {
             val visible = g.second.filter { it.visibility == View.VISIBLE }
             if (visible.isEmpty()) continue
-            if (row.childCount > 0) row.addView(groupDivider())
+            // 前一项是导航摘要时它自带分隔线，避免出现两根
+            if (hasVisible && row.getChildAt(row.childCount - 1) !== naviChip) {
+                row.addView(groupDivider())
+            }
             for (v in visible) row.addView(v)
+            hasVisible = true
         }
         configSig = configSignature()
+    }
+
+    // ── 导航摘要（转向 + 距离 + 路口灯态） ──────────────
+
+    /**
+     * 构建导航摘要：`[转向图标] 500m  ● 24s |`
+     *
+     * 结构常驻（GONE 时零占位），尾部分隔线随整块一起显隐，
+     * 这样导航开始/结束时状态栏不会突然多出或残留一根分隔线。
+     */
+    private fun buildNaviChip(): LinearLayout {
+        val root = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT
+            )
+        }
+        naviIcon = ImageView(context).apply {
+            layoutParams = LinearLayout.LayoutParams(px(18), px(18))
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            visibility = View.GONE
+        }
+        naviDist = TextView(context).apply {
+            setTextSize(TypedValue.COMPLEX_UNIT_PX, 16f)
+            includeFontPadding = false
+            maxLines = 1
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { marginStart = px(5) }
+        }
+        naviDot = View(context).apply {
+            layoutParams = LinearLayout.LayoutParams(px(8), px(8)).apply { marginStart = px(9) }
+            background = context.getDrawable(R.drawable.bg_traffic_dot)
+            visibility = View.GONE
+        }
+        naviSec = TextView(context).apply {
+            setTextSize(TypedValue.COMPLEX_UNIT_PX, 16f)
+            includeFontPadding = false
+            maxLines = 1
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { marginStart = px(5) }
+        }
+        naviDivider = View(context).apply {
+            layoutParams = LinearLayout.LayoutParams(px(1), px(16)).apply { marginStart = px(16) }
+            setBackgroundColor(context.getColor(R.color.divider))
+        }
+        root.addView(naviIcon)
+        root.addView(naviDist)
+        root.addView(naviDot)
+        root.addView(naviSec)
+        root.addView(naviDivider)
+        naviChip = root
+        renderNavi(NaviMini.state)
+        return root
+    }
+
+    private fun renderNavi(s: NaviMini.State) {
+        val chip = naviChip ?: return
+        val hasLights = s.lightCountdown >= 0 || s.remainLights >= 0
+        if (!s.active && !hasLights) {
+            chip.visibility = View.GONE
+            return
+        }
+        chip.visibility = View.VISIBLE
+
+        val iconRes = NaviTextClient.turnIconRes(s.icon)
+        naviIcon?.apply {
+            if (iconRes != 0) {
+                visibility = View.VISIBLE
+                setImageResource(iconRes)
+                setColorFilter(context.getColor(R.color.foreground))
+            } else {
+                visibility = View.GONE
+            }
+        }
+        naviDist?.apply {
+            text = formatNaviDist(s.distMeters)
+            setTextColor(context.getColor(R.color.foreground))
+        }
+
+        if (hasLights) {
+            val color = when {
+                s.lightCountdown < 0 -> context.getColor(R.color.foreground_tertiary)
+                s.lightStatus == 1 -> context.getColor(R.color.trafficRed)
+                s.lightStatus == 4 -> context.getColor(R.color.trafficGreen)
+                else -> context.getColor(R.color.trafficYellow)
+            }
+            naviDot?.apply {
+                visibility = View.VISIBLE
+                backgroundTintList = ColorStateList.valueOf(color)
+            }
+            naviSec?.apply {
+                visibility = View.VISIBLE
+                text = if (s.lightCountdown >= 0) "${s.lightCountdown}s" else "${s.remainLights}灯"
+                setTextColor(color)
+            }
+        } else {
+            naviDot?.visibility = View.GONE
+            naviSec?.visibility = View.GONE
+        }
+    }
+
+    private fun formatNaviDist(meters: Int): String = when {
+        meters < 0 -> ""
+        meters < 1000 -> "${meters}m"
+        else -> String.format(Locale.getDefault(), "%.1fkm", meters / 1000f)
+    }
+
+    override fun onMiniState(state: NaviMini.State) {
+        renderNavi(state)
     }
 
     /** 车速是否有数据：IPC 就绪，或高德广播已给出当前车速 */
@@ -303,6 +444,8 @@ class SystemStatusBar @JvmOverloads constructor(
 
     /** 日/夜切换：重取全部颜色（顶栏只在 uiMode 变化时调用） */
     fun applyTheme() {
+        // 导航摘要的文字/圆点是运行时着色，主题变更后需重绘一次
+        renderNavi(NaviMini.state)
         tvClock?.setTextColor(context.getColor(R.color.foreground))
         tvDate?.setTextColor(context.getColor(R.color.foreground_secondary))
         val iconColor = context.getColor(R.color.foreground_secondary)
@@ -560,6 +703,8 @@ class SystemStatusBar @JvmOverloads constructor(
         const val KEY_SHOW_PREFIX = "sb_show_"
 
         const val ITEM_DATE = "date"
+        /** 导航摘要：转向 + 本段距离 + 路口灯态（有导航时才出现） */
+        const val ITEM_NAVI = "navi"
         const val ITEM_CONN = "conn"
         const val ITEM_SPEED = "speed"
         const val ITEM_CPU = "cpu"
@@ -567,12 +712,13 @@ class SystemStatusBar @JvmOverloads constructor(
         const val ITEM_MEM = "mem"
 
         /** 右侧可排序项（默认顺序） */
-        const val DEFAULT_ORDER = "conn,speed,cpu,temp,mem"
-        val ORDERABLE = listOf(ITEM_CONN, ITEM_SPEED, ITEM_CPU, ITEM_TEMP, ITEM_MEM)
+        const val DEFAULT_ORDER = "navi,conn,speed,cpu,temp,mem"
+        val ORDERABLE = listOf(ITEM_NAVI, ITEM_CONN, ITEM_SPEED, ITEM_CPU, ITEM_TEMP, ITEM_MEM)
 
         /** 设置页展示用：key → 名称 / 图标 */
         val LABELS = linkedMapOf(
             ITEM_DATE to "日期",
+            ITEM_NAVI to "导航摘要（转向 / 距离 / 红绿灯）",
             ITEM_CONN to "连接图标（WiFi / 蓝牙 / 信号 / 热点）",
             ITEM_SPEED to "车速",
             ITEM_CPU to "CPU 占用",
@@ -581,6 +727,7 @@ class SystemStatusBar @JvmOverloads constructor(
         )
         val ICONS = mapOf(
             ITEM_DATE to R.drawable.ic_calendar,
+            ITEM_NAVI to R.drawable.navinfo_icon9,
             ITEM_CONN to R.drawable.ic_wifi_4,
             ITEM_SPEED to R.drawable.ic_speed,
             ITEM_CPU to R.drawable.ic_cpu,
