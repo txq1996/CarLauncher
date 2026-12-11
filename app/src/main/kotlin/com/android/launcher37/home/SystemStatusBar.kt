@@ -522,7 +522,7 @@ class SystemStatusBar @JvmOverloads constructor(
         // 导航摘要的文字/圆点是运行时着色，主题变更后需重绘一次
         renderNavi(NaviMini.state)
         tvClock?.setTextColor(themed.getColor(R.color.foreground))
-        tvDate?.setTextColor(themed.getColor(R.color.foreground_secondary))
+        tvDate?.setTextColor(themed.getColor(R.color.foreground))
         val iconColor = themed.getColor(R.color.foreground_secondary)
         val textColor = themed.getColor(R.color.foreground)
         for ((_, item) in items) {

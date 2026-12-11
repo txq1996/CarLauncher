@@ -47,7 +47,7 @@
         android:includeFontPadding="false"
         android:maxLines="1"
         android:text="1月1日 周一"
-        android:textColor="@color/foreground_secondary"
+        android:textColor="@color/foreground"
         android:textSize="20px" />
 
     <TextView

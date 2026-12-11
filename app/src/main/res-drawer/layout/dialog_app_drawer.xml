@@ -8,11 +8,11 @@
 
     <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="76px"
+        android:layout_height="64px"
         android:gravity="center_vertical"
         android:orientation="horizontal"
-        android:paddingStart="28px"
-        android:paddingEnd="16px">
+        android:paddingStart="20px"
+        android:paddingEnd="12px">
 
         <TextView
             android:id="@+id/tv_drawer_title"
@@ -40,29 +40,22 @@
             android:tint="@color/foreground" />
     </LinearLayout>
 
-    <View
-        android:layout_width="match_parent"
-        android:layout_height="1px"
-        android:layout_marginStart="28px"
-        android:layout_marginEnd="28px"
-        android:background="@color/divider" />
-
     <GridView
         android:id="@+id/drawer_grid"
         android:layout_width="match_parent"
         android:layout_height="0px"
         android:layout_weight="1"
         android:clipToPadding="true"
-        android:columnWidth="120px"
+        android:columnWidth="150px"
         android:gravity="center"
-        android:horizontalSpacing="12px"
+        android:horizontalSpacing="8px"
         android:numColumns="auto_fit"
         android:overScrollMode="never"
-        android:paddingStart="20px"
-        android:paddingTop="16px"
-        android:paddingEnd="20px"
-        android:paddingBottom="20px"
+        android:paddingStart="14px"
+        android:paddingTop="10px"
+        android:paddingEnd="14px"
+        android:paddingBottom="12px"
         android:scrollbars="none"
         android:stretchMode="columnWidth"
-        android:verticalSpacing="12px" />
+        android:verticalSpacing="8px" />
 </LinearLayout>
