@@ -38,6 +38,10 @@
 	<color name="accent_soft">#DEE8FD</color>
 
 	<!-- 红绿灯（固定视觉语言，不随日/夜切换） -->
+	<!-- 状态栏/车速卡的红绿灯语义色（日间：加深提高白底对比；夜间见 values-night） -->
+	<color name="navi_light_red">#D32F2F</color>
+	<color name="navi_light_yellow">#F57F17</color>
+	<color name="navi_light_green">#2E7D32</color>
 	<color name="trafficRed">#FFFF5252</color>
 	<color name="trafficYellow">#FFFFD740</color>
 	<color name="trafficGreen">#FF69F0AE</color>

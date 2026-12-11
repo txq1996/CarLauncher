@@ -67,7 +67,6 @@ class SystemStatusBar @JvmOverloads constructor(
     private var naviDist: TextView? = null
     private var naviDot: View? = null
     private var naviSec: TextView? = null
-    private var naviDivider: View? = null
 
     private val items = LinkedHashMap<String, Item>()
     private val prefs = Prefs.of(context)
@@ -248,22 +247,15 @@ class SystemStatusBar @JvmOverloads constructor(
 
         // 导航摘要固定排在信息组最前（紧跟日期），不参与分组排序：
         // 它是一条会随导航状态出现/消失的复合信息，自带尾部分隔线，隐藏时整体不占位。
-        var hasVisible = false
+        // 导航摘要固定在信息组最前（紧跟日期）；分隔线已全部去掉，靠间距分组
         if (show(ITEM_NAVI)) {
-            val chip = buildNaviChip()
-            row.addView(chip)
-            if (chip.visibility == View.VISIBLE) hasVisible = true
+            row.addView(buildNaviChip())
         }
 
         for (g in groups) {
-            val visible = g.second.filter { it.visibility == View.VISIBLE }
-            if (visible.isEmpty()) continue
-            // 前一项是导航摘要时它自带分隔线，避免出现两根
-            if (hasVisible && row.getChildAt(row.childCount - 1) !== naviChip) {
-                row.addView(groupDivider())
+            for (v in g.second) {
+                if (v.visibility == View.VISIBLE) row.addView(v)
             }
-            for (v in visible) row.addView(v)
-            hasVisible = true
         }
         configSig = configSignature()
     }
@@ -281,8 +273,8 @@ class SystemStatusBar @JvmOverloads constructor(
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT
-            )
+                LinearLayout.LayoutParams.WRAP_CONTENT, px(24)
+            ).apply { marginEnd = px(18) }
         }
         naviIcon = ImageView(context).apply {
             layoutParams = LinearLayout.LayoutParams(px(18), px(18))
@@ -312,15 +304,10 @@ class SystemStatusBar @JvmOverloads constructor(
                 LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT
             ).apply { marginStart = px(5) }
         }
-        naviDivider = View(context).apply {
-            layoutParams = LinearLayout.LayoutParams(px(1), px(16)).apply { marginStart = px(16) }
-            setBackgroundColor(context.getColor(R.color.divider))
-        }
         root.addView(naviIcon)
         root.addView(naviDist)
         root.addView(naviDot)
         root.addView(naviSec)
-        root.addView(naviDivider)
         naviChip = root
         renderNavi(NaviMini.state)
         return root
@@ -340,7 +327,9 @@ class SystemStatusBar @JvmOverloads constructor(
             if (iconRes != 0) {
                 visibility = View.VISIBLE
                 setImageResource(iconRes)
-                setColorFilter(context.getColor(R.color.foreground))
+                // 与其它状态栏图标同样用次级色：导航箭头本是白色位图，染成 foreground
+                // 会在夜间变成刺眼的纯白、日间比别的图标更黑，视觉上不统一
+                imageTintList = ColorStateList.valueOf(context.getColor(R.color.foreground_secondary))
             } else {
                 visibility = View.GONE
             }
@@ -353,9 +342,9 @@ class SystemStatusBar @JvmOverloads constructor(
         if (hasLights) {
             val color = when {
                 s.lightCountdown < 0 -> context.getColor(R.color.foreground_tertiary)
-                s.lightStatus == 1 -> context.getColor(R.color.trafficRed)
-                s.lightStatus == 4 -> context.getColor(R.color.trafficGreen)
-                else -> context.getColor(R.color.trafficYellow)
+                s.lightStatus == 1 -> context.getColor(R.color.navi_light_red)
+                s.lightStatus == 4 -> context.getColor(R.color.navi_light_green)
+                else -> context.getColor(R.color.navi_light_yellow)
             }
             naviDot?.apply {
                 visibility = View.VISIBLE
@@ -393,13 +382,16 @@ class SystemStatusBar @JvmOverloads constructor(
             layoutParams = LinearLayout.LayoutParams(px(18), px(18))
             scaleType = ImageView.ScaleType.FIT_CENTER
             setImageResource(iconRes)
+            // 统一用 tintList：setImageResource 换图后仍保持着色，避免偶发「图标变全白」
+            imageTintList = ColorStateList.valueOf(context.getColor(R.color.foreground_secondary))
         }
+        // 所有条目统一 24px 行高 + 垂直居中，图标与文字共用同一中线
         val chip = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { marginEnd = px(16) }
+                LinearLayout.LayoutParams.WRAP_CONTENT, px(24)
+            ).apply { marginEnd = px(18) }
             addView(icon)
         }
         var text: TextView? = null
@@ -417,11 +409,6 @@ class SystemStatusBar @JvmOverloads constructor(
         }
         items[key] = Item(icon, text)
         return chip
-    }
-
-    private fun groupDivider(): View = View(context).apply {
-        layoutParams = LinearLayout.LayoutParams(px(1), px(16)).apply { marginEnd = px(16) }
-        setBackgroundColor(context.getColor(R.color.divider))
     }
 
     private fun show(key: String): Boolean = prefs.getBoolean(KEY_SHOW_PREFIX + key, true)
@@ -451,7 +438,7 @@ class SystemStatusBar @JvmOverloads constructor(
         val iconColor = context.getColor(R.color.foreground_secondary)
         val textColor = context.getColor(R.color.foreground)
         for ((_, item) in items) {
-            item.icon.setColorFilter(iconColor)
+            item.icon.imageTintList = ColorStateList.valueOf(iconColor)
             item.text?.setTextColor(textColor)
         }
         lastClockText = null

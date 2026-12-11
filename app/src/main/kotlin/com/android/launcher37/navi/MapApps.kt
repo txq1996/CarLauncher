@@ -51,13 +51,17 @@ object MapApps {
      */
     @JvmStatic
     fun detect(c: Context): String? {
+        val installed = PKGS.filter { Store.installed(c, it) }
+        if (installed.isEmpty()) return null
+        // 先交给 VD 导航仲裁：同时导航时保持当前展示方、状态不明确时高德优先，
+        // 避免两家地图来回抢展示位或把指令发给非展示方
+        val decision = VdNaviArbiter.resolve(installed)
+        if (decision.pkg != null) return decision.pkg
+        // 兜底：沿用原有逻辑（后台在运行的优先，其次按 PKGS 顺序）
         for (pkg in PKGS) {
             if (running(c, pkg)) return pkg
         }
-        for (pkg in PKGS) {
-            if (Store.installed(c, pkg)) return pkg
-        }
-        return null
+        return installed.firstOrNull()
     }
 
     @JvmStatic

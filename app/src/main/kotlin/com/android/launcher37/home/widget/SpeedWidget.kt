@@ -339,9 +339,9 @@ class SpeedWidget(activity: Activity, spec: WidgetSpec) : WidgetView(activity, s
         mTrafficChip.visibility = android.view.View.VISIBLE
 
         val color = when {
-            hasCountdown && mLightStatus == 1 -> activity.getColor(R.color.trafficRed)
-            hasCountdown && mLightStatus == 4 -> activity.getColor(R.color.trafficGreen)
-            hasCountdown -> activity.getColor(R.color.trafficYellow)
+            hasCountdown && mLightStatus == 1 -> activity.getColor(R.color.navi_light_red)
+            hasCountdown && mLightStatus == 4 -> activity.getColor(R.color.navi_light_green)
+            hasCountdown -> activity.getColor(R.color.navi_light_yellow)
             else -> activity.getColor(R.color.foreground_secondary)
         }
         val text = when {

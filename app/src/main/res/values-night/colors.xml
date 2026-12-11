@@ -26,6 +26,10 @@
 	<color name="foreground_tertiary">#74828F</color>
 
 	<!-- 结构边界：分割线、边框、描边 -->
+	<!-- 夜间红绿灯：降低饱和度与亮度，避免黑底上刺眼 -->
+	<color name="navi_light_red">#EF8A80</color>
+	<color name="navi_light_yellow">#E8C06A</color>
+	<color name="navi_light_green">#7FD1A4</color>
 	<color name="divider">#243040</color>
 
 	<!-- 强调色：夜间提亮，保证深底上的识别度 -->

@@ -8,6 +8,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.TextView
 import com.android.launcher37.navi.MapPipHost
+import com.android.launcher37.navi.VdNaviArbiter
 import com.android.launcher37.util.Dbg
 import com.android.launcher37.util.Prefs
 import com.android.launcher37.SettingsActivity
@@ -54,6 +55,8 @@ class VdWidget(activity: Activity, spec: WidgetSpec) : WidgetView(activity, spec
         // 设计模式（进入设计器时安装）不挂 surface，避免 :pip 自动拉起应用；
         // 普通模式立即挂载 surface。
         Dbg.i(TAG) { "onBind slot=${spec.id + 1} pkg=$boundPkg attachSurface=${!designMode}" }
+        // 登记到导航仲裁：本 VD 正在展示哪家地图（用于「保持当前、不随意切换」）
+        if (!designMode) VdNaviArbiter.onVdShown(boundPkg)
         if (!designMode) host.attach(findViewById(R.id.vd_container), this)
     }
 
@@ -109,6 +112,7 @@ class VdWidget(activity: Activity, spec: WidgetSpec) : WidgetView(activity, spec
         // 摘 surface（VD 与任务留在 :pip，Activity 重建后恢复显示）；
         // 传归属：旧 Activity 延迟销毁时不得误摘新 Widget 已挂的 surface
         Dbg.i(TAG) { "destroy slot=${spec.id + 1} (surface detached, VD kept in :pip)" }
+        VdNaviArbiter.onVdHidden(boundPkg)
         host.releaseTransient(this)
     }
 
